@@ -684,7 +684,11 @@ let storeSingleton: BillStore | null = null;
 export function getBillStore(): BillStore {
   if (storeSingleton) return storeSingleton;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // "anon key" was renamed "publishable key" in newer Supabase projects —
+  // accept both so either env-var name activates the Supabase store.
+  const anonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   storeSingleton =
     url && anonKey ? new SupabaseBillStore(url, anonKey) : new LocalJsonBillStore();
   return storeSingleton;
