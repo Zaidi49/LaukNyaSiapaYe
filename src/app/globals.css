@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-alert: var(--alert);
+  --color-settled: var(--settled);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #faf8f4; /* warm paper */
+  --foreground: #1a1816; /* kopitiam ink */
+  --card: #ffffff;
+  --card-foreground: #1a1816;
+  --popover: #ffffff;
+  --popover-foreground: #1a1816;
+  --primary: #0f766e; /* mamak emerald */
+  --primary-foreground: #ffffff;
+  --secondary: #f1efe9;
+  --secondary-foreground: #1a1816;
+  --muted: #f1efe9;
+  --muted-foreground: #6b655e;
+  --accent: #f1efe9;
+  --accent-foreground: #1a1816;
+  --destructive: #dc2626;
+  --alert: #d97706; /* teh tarik amber (unclaimed / kongsi) */
+  --settled: #16a34a; /* dah bayar */
+  --border: #e7e2d8;
+  --input: #e7e2d8;
+  --ring: #0f766e;
+  --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* ---- LaukSiapa UI polish: receipt aesthetic + micro-interactions ---- */
+
+/* Thermal receipt card: zigzag torn edges top & bottom. */
+.receipt-card {
+  position: relative;
+  background-color: var(--card);
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 27px,
+    color-mix(in srgb, var(--foreground) 4%, transparent) 28px,
+    transparent 29px
+  );
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.06));
+}
+.receipt-card::before,
+.receipt-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background-image: linear-gradient(45deg, transparent 33.33%, var(--card) 33.33%, var(--card) 66.66%, transparent 66.66%),
+    linear-gradient(-45deg, transparent 33.33%, var(--card) 33.33%, var(--card) 66.66%, transparent 66.66%);
+  background-size: 12px 16px;
+  background-repeat: repeat-x;
+}
+.receipt-card::before {
+  top: -7px;
+  background-position: 0 0;
+}
+.receipt-card::after {
+  bottom: -7px;
+  background-position: 6px 100%;
+}
+
+/* Pop when a dish gets claimed. */
+@keyframes claim-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-claim-pop {
+  animation: claim-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Pulse on the claim button when transitioning to claimed state. */
+@keyframes claimed-thump {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+.animate-claimed-thump {
+  animation: claimed-thump 220ms ease-out;
+}
+
+/* Checkmark draw-in for the Dah Bayar confirm. */
+@keyframes check-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.animate-check-draw {
+  stroke-dasharray: 24;
+  animation: check-draw 350ms ease-out both;
+}
+
+/* Celebration bar when everything is claimed. */
+@keyframes settle-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.animate-settle-glow {
+  animation: settle-glow 1.4s ease-in-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-claim-pop,
+  .animate-claimed-thump,
+  .animate-check-draw,
+  .animate-settle-glow {
+    animation: none;
+  }
+}
