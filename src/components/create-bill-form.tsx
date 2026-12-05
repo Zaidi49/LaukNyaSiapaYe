@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { BankSelect } from "@/components/bank-select";
 import { cn } from "cn";
 import { computeBnmRoundingSen, formatRM } from "@/lib/calc";
 import { compressQrImage, compressReceiptImage } from "@/lib/compress-image";
@@ -587,15 +588,14 @@ export function CreateBillForm() {
             </Button>
           )}
           <div className="flex gap-2">
-            <Input
-              aria-label="Nama bank"
+            <BankSelect
+              label="Nama bank"
               value={effectiveBankName}
-              onChange={(e) => {
-                setBankName(e.target.value);
-                savePayment({ bankName: e.target.value });
+              onChange={(bank) => {
+                setBankName(bank);
+                savePayment({ bankName: bank });
               }}
-              placeholder="Nama Bank"
-              className="h-11 flex-1"
+              className="flex-1"
             />
             <Input
               aria-label="No. akaun"
@@ -606,7 +606,7 @@ export function CreateBillForm() {
                 savePayment({ bankAccountNo: e.target.value });
               }}
               placeholder="No. Akaun"
-              className="h-11 flex-1 font-mono"
+              className="h-11 flex-1 self-end font-mono"
             />
           </div>
           <Badge variant="secondary" className="w-fit">

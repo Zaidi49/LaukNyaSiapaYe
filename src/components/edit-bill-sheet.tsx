@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Check, Plus, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BankSelect } from "@/components/bank-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "cn";
 import { computeBnmRoundingSen, formatRM } from "@/lib/calc";
@@ -385,12 +386,11 @@ function EditBillSheetInner({
               </Button>
             )}
             <div className="flex gap-2">
-              <Input
-                aria-label="Nama bank"
+              <BankSelect
+                label="Nama bank"
                 value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                placeholder="Nama Bank"
-                className="h-11 flex-1"
+                onChange={setBankName}
+                className="flex-1"
               />
               <Input
                 aria-label="No. akaun"
@@ -398,7 +398,7 @@ function EditBillSheetInner({
                 value={bankAccountNo}
                 onChange={(e) => setBankAccountNo(e.target.value)}
                 placeholder="No. Akaun"
-                className="h-11 flex-1 font-mono"
+                className="h-11 flex-1 self-end font-mono"
               />
             </div>
           </div>
