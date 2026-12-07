@@ -1,5 +1,5 @@
 // Malaysian banks grouped for the host payment-details picker.
-// Order matters: locals first (most common for Malaysian users), then
+// Order matters: locals first (most common for geng bilik), then
 // international, then the newer digital banks.
 
 export interface MsiBank {

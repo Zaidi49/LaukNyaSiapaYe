@@ -4,6 +4,8 @@ interface ParsedReceipt {
   serviceChargeBps: number;
   sstBps: number;
   roundingSen?: number;
+  /** Model set this when the photo is not a receipt at all (selfie, etc). */
+  notAReceipt: boolean;
 }
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -44,6 +46,9 @@ function sanitizeParsed(raw: unknown): ParsedReceipt {
     serviceChargeBps: clampBps(obj.serviceChargeBps),
     sstBps: clampBps(obj.sstBps),
     roundingSen: clampRounding(obj.roundingSen),
+    // Trust the model's own "this is not a receipt" judgement; a photo of a
+    // face/food/room is not a readable receipt no matter what it inferred.
+    notAReceipt: obj.notAReceipt === true || items.length === 0,
   };
 }
 
@@ -68,8 +73,9 @@ export async function POST(request: Request) {
   }
 
   const prompt = `You read Malaysian restaurant receipts. Reply with STRICT raw JSON only — no markdown fences, no explanation, no commentary. Schema:
-{ "restaurantName": string, "items": [{ "name": string, "qty": number, "totalPriceSen": number, "isShared": boolean }], "serviceChargeBps": number, "sstBps": number, "roundingSen": number }
+{ "restaurantName": string, "items": [{ "name": string, "qty": number, "totalPriceSen": number, "isShared": boolean }], "serviceChargeBps": number, "sstBps": number, "roundingSen": number, "notAReceipt": boolean }
 Rules:
+- FIRST, judge what the image is. If it is NOT a readable restaurant/food receipt (e.g. a selfie/face photo, a plate of food, a room, a screenshot of something else, a random object, or text that is too blurry to read), reply exactly { "notAReceipt": true, "restaurantName": "", "items": [], "serviceChargeBps": 0, "sstBps": 0, "roundingSen": 0 } and NOTHING else. NEVER invent items or prices for non-receipt images.
 - totalPriceSen is the item line total in integer sen: RM 12.50 -> 1250.
 - Extract quantities from labels like "3x Teh Tarik" -> qty: 3 (default 1).
 - EXCLUDE these rows from items[]: Subtotal, Grand Total, Rounding, Cash, Change, Service Charge, SST/Tax, and any total lines.
@@ -148,7 +154,18 @@ Rules:
       }
     }
 
-    return Response.json(sanitizeParsed(parsed));
+    const sanitized = sanitizeParsed(parsed);
+
+    if (sanitized.notAReceipt) {
+      // Model judged the image as not a receipt (selfie, food photo, etc.)
+      // or produced no usable items — reject instead of returning garbage.
+      return Response.json(
+        { error: "Gambar ni bukan resit yang boleh dibaca (cth. selfie/gambar lain). Snap gambar resit, atau isi manual." },
+        { status: 422 },
+      );
+    }
+
+    return Response.json(sanitized);
   } catch (e) {
     console.error(e);
     return Response.json({ error: "Ada masalah server, cuba lagi" }, { status: 500 });

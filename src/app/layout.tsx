@@ -13,9 +13,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LaukSiapa — Split Resit Mudah",
+  title: "LaukSiapa — Split Resit Geng Bilik",
   description:
-    "Resit splitter tanpa daftar untuk semua — snap resit, tanda lauk, kongsi terus.",
+    "Resit splitter tanpa daftar untuk geng bilik Malaysia — snap resit, tanda lauk, kongsi sendiri.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

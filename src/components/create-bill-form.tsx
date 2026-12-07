@@ -39,12 +39,14 @@ interface ScannedReceipt {
   items?: { name: string; qty: number; totalPriceSen: number; isShared: boolean }[];
   serviceChargeBps?: number;
   sstBps?: number;
+  notAReceipt?: boolean;
 }
 
 export function CreateBillForm() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const receiptRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
   const [restaurantName, setRestaurantName] = useState("");
   const [hostName, setHostName] = useState("");
@@ -105,22 +107,30 @@ export function CreateBillForm() {
     setScanError("");
     setScanning(true);
     let totalFound = 0;
+    let rejectedPhotos = 0;
     try {
       for (let i = 0; i < files.length; i++) {
         setScanProgress(`Membaca gambar ${i + 1}/${files.length} dengan ILMU Vision…`);
+        // compressReceiptImage can itself throw (corrupt file, huge image).
         const imageDataUrl = await compressReceiptImage(files[i]);
         const res = await fetch("/api/parse-receipt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ imageDataUrl }),
         });
-        const data = (await res.json()) as ScannedReceipt & { error?: string };
-        if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as
+          | (ScannedReceipt & { error?: string })
+          | null;
+        if (!res.ok || !data) {
+          // 422 = gambar bukan resit (cth. selfie); lain = API/bacaan bermasalah.
           // Non-blocking: user falls straight into manual edit.
-          setScanError(data.error ?? "Resit tak dapat dibaca — isi manual dulu ya.");
+          setScanError(data?.error ?? "Resit tak dapat dibaca — isi manual dulu ya.");
+          if (res.status === 422) rejectedPhotos++;
           continue;
         }
-        const scannedItems = data.items ?? [];
+        const scannedItems = (data.items ?? []).filter(
+          (it) => it.name.trim() !== "" && it.totalPriceSen > 0,
+        );
         if (scannedItems.length > 0) {
           const mapped = scannedItems.map((it) => ({
             name: it.name,
@@ -135,7 +145,7 @@ export function CreateBillForm() {
           });
         }
         // First non-empty name wins; later photos only add items.
-        setRestaurantName((prev) => prev.trim() || data.restaurantName || "");
+        setRestaurantName((prev) => prev.trim() || (data.restaurantName ?? "").trim() || "");
         // A later photo (receipt bottom) may carry the charges the top one lacked.
         if ((data.serviceChargeBps ?? 0) > 0) setServiceChargeBps(data.serviceChargeBps!);
         if ((data.sstBps ?? 0) > 0) setSstBps(data.sstBps!);
@@ -143,10 +153,24 @@ export function CreateBillForm() {
       }
       if (totalFound > 0) {
         if (error) setError("");
-        setScanInfo(`Jumpa ${totalFound} item — semak harga sebelum cipta bil.`);
+        setScanInfo(
+          rejectedPhotos > 0
+            ? `Jumpa ${totalFound} item — ${rejectedPhotos} gambar bukan resit, diabaikan. Semak harga sebelum cipta bil.`
+            : `Jumpa ${totalFound} item — semak harga sebelum cipta bil.`,
+        );
+      } else if (rejectedPhotos > 0) {
+        // Single/multi rejected photos — the per-photo scanError set above
+        // already carries the server's explanation, keep it.
+        setScanInfo("");
+      } else {
+        setScanError(
+          "Tiada item dikenal pasti dalam gambar ni. Snap gambar resit dengan lebih jelas, atau isi manual dulu ya.",
+        );
       }
     } catch {
-      setScanError("Resit tak dapat dibaca — isi manual dulu ya.");
+      setScanError(
+        "Resit tak dapat dibaca — gambar mungkin rosak atau terlalu besar. Cuba lagi atau isi manual dulu ya.",
+      );
     } finally {
       setScanProgress("");
       setScanning(false);
@@ -251,6 +275,19 @@ export function CreateBillForm() {
   return (
     <div className="flex flex-col gap-3">
         <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          // capture: rear camera on mobile, file picker on desktop
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            if (files.length > 0) void scanReceipts(files);
+            e.target.value = "";
+          }}
+        />
+        <input
           ref={receiptRef}
           type="file"
           accept="image/*"
@@ -272,22 +309,33 @@ export function CreateBillForm() {
           <p className="mt-0.5 text-xs text-muted-foreground">
             Sokong resit panjang (multi-gambar) · AI baca automatik
           </p>
-          <Button
-            type="button"
-            className="mt-3.5 h-12 w-full rounded-xl text-sm font-semibold"
-            disabled={scanning}
-            onClick={() => receiptRef.current?.click()}
-          >
-            {scanning ? (
-              <>
-                <Loader2 className="animate-spin" /> {scanProgress || "Membaca resit…"}
-              </>
-            ) : (
-              <>
-                <Camera /> Mula Scan Resit
-              </>
-            )}
-          </Button>
+          <div className="mt-3.5 flex flex-col gap-2 sm:flex-row">
+            <Button
+              type="button"
+              className="h-12 flex-1 rounded-xl text-sm font-semibold"
+              disabled={scanning}
+              onClick={() => cameraRef.current?.click()}
+            >
+              {scanning ? (
+                <>
+                  <Loader2 className="animate-spin" /> {scanProgress || "Membaca resit…"}
+                </>
+              ) : (
+                <>
+                  <Camera /> Ambil Gambar
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 flex-1 rounded-xl text-sm font-semibold"
+              disabled={scanning}
+              onClick={() => receiptRef.current?.click()}
+            >
+              <Upload /> Pilih Dari Galeri
+            </Button>
+          </div>
         </div>
 
         <DemoBillButton />
