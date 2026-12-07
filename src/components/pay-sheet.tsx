@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { formatRM } from "@/lib/calc";
 import type { OverpaidAlert } from "@/lib/api";
-import type { Bill, BillCalculation, BillItem, ParticipantBreakdown } from "@/lib/types";
+import type { Bill, BillItem, ParticipantBreakdown } from "@/lib/types";
 
 interface PaySheetProps {
   bill: Bill;
@@ -79,7 +79,7 @@ export function PaySheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <div className="flex-1 overflow-y-auto px-4 py-4">
           <div className="flex flex-col gap-3">
             {/* Host collection status */}
             {isHost && (
@@ -179,7 +179,7 @@ export function PaySheet({
             {bill.duitnowQrDataUrl && (
               <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- data URL, no optimizer needed */}
-                <img src={bill.duitnowQrDataUrl} alt="DuitNow QR host" className="size-44" />
+                <img src={bill.duitnowQrDataUrl} alt="DuitNow QR host" className="size-40" />
                 <a
                   href={bill.duitnowQrDataUrl}
                   download="lauksiapa-duitnow-qr.jpg"
@@ -223,42 +223,70 @@ export function PaySheet({
                 >
                   {copiedWhat === "jumlah" ? <Check /> : <Copy />} Salin Jumlah
                 </Button>
-
                 <Button
-                  className="h-12 bg-settled text-base font-semibold text-white hover:bg-settled/85"
-                  aria-pressed={myBreakdown.isPaid}
-                  disabled={!myBreakdown.isPaid && myBreakdown.totalSen <= 0}
-                  onClick={onPaid}
+                  variant="outline"
+                  className="h-11"
+                  onClick={() =>
+                    window.open(
+                      `https://wa.me/?text=${encodeURIComponent(
+                        `Resit ${bill.restaurantName} dah split! Tanda lauk kau sini: ${window.location.href}`,
+                      )}`,
+                      "_blank",
+                      "noopener",
+                    )
+                  }
                 >
-                  {myBreakdown.isPaid ? (
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={3}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="size-4"
-                      aria-hidden="true"
-                    >
-                      <path d="M20 6 9 17l-5-5" className="animate-check-draw" />
-                    </svg>
-                  ) : (
-                    <Check />
-                  )}
-                  {myBreakdown.isPaid ? "Dah Bayar (tap untuk buang)" : "Saya Dah Bayar"}
+                  <Share2 /> Kongsi Link ke WhatsApp
                 </Button>
-                {!myBreakdown.isPaid && myBreakdown.totalSen <= 0 && (
-                  <p role="note" className="text-center text-xs text-muted-foreground">
-                    Tanda lauk kau dulu sebelum tanda Dah Bayar.
-                  </p>
-                )}
+                <Badge variant="secondary" className="mx-auto w-fit">
+                  {bill.duitnowQrDataUrl
+                    ? "Scan DuitNow QR & bayar exact amount"
+                    : bill.bankAccountNo
+                      ? "Transfer ke no. akaun di atas & bayar exact amount"
+                      : `Bayar terus kepada ${bill.hostName} & tekan Saya Dah Bayar`}
+                </Badge>
               </>
             )}
+          </div>
+        </div>
 
+        {/* Sticky bottom footer: the primary CTA never scrolls away */}
+        <div className="shrink-0 border-t bg-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+          {!isHost ? (
+            <>
+              <Button
+                className="h-12 w-full rounded-xl bg-settled text-base font-semibold text-white hover:bg-settled/85"
+                aria-pressed={myBreakdown.isPaid}
+                disabled={!myBreakdown.isPaid && myBreakdown.totalSen <= 0}
+                onClick={onPaid}
+              >
+                {myBreakdown.isPaid ? (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="size-4"
+                    aria-hidden="true"
+                  >
+                    <path d="M20 6 9 17l-5-5" className="animate-check-draw" />
+                  </svg>
+                ) : (
+                  <Check />
+                )}
+                {myBreakdown.isPaid ? "Dah Bayar (tap untuk buang)" : "Saya Dah Bayar"}
+              </Button>
+              {!myBreakdown.isPaid && myBreakdown.totalSen <= 0 && (
+                <p role="note" className="text-center text-xs text-muted-foreground">
+                  Tanda lauk kau dulu sebelum tanda Dah Bayar.
+                </p>
+              )}
+            </>
+          ) : (
             <Button
-              variant={isHost ? "default" : "outline"}
-              className="h-12 text-base font-semibold"
+              className="h-12 w-full rounded-xl text-base font-semibold"
               onClick={() =>
                 window.open(
                   `https://wa.me/?text=${encodeURIComponent(
@@ -271,16 +299,7 @@ export function PaySheet({
             >
               <Share2 /> Kongsi Link ke WhatsApp
             </Button>
-            {!isHost && (
-              <Badge variant="secondary" className="mx-auto w-fit">
-                {bill.duitnowQrDataUrl
-                  ? "Scan DuitNow QR & bayar exact amount"
-                  : bill.bankAccountNo
-                    ? "Transfer ke no. akaun di atas & bayar exact amount"
-                    : `Bayar terus kepada ${bill.hostName} & tekan Saya Dah Bayar`}
-              </Badge>
-            )}
-          </div>
+          )}
         </div>
       </SheetContent>
     </Sheet>

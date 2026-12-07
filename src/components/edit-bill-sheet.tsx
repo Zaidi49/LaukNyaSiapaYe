@@ -216,6 +216,7 @@ function EditBillSheetInner({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
+        initialFocus={false}
         className="mx-auto flex max-h-[88dvh] max-w-md flex-col gap-0 overflow-hidden p-0"
       >
         <SheetHeader className="shrink-0 border-b border-dashed px-4 py-3.5 pr-14">
@@ -223,7 +224,7 @@ function EditBillSheetInner({
           <SheetDescription>Fix typo, harga atau qty lauk yang tertinggal.</SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-4">
           <div className="flex flex-col gap-4">
           {error && (
             <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -311,20 +312,20 @@ function EditBillSheetInner({
                 Auto 5-sen
               </button>
             </div>
-            <div className="flex items-center gap-2 pl-[6.5rem]">
+            <div className="flex items-center gap-2 pl-0 sm:pl-[6.5rem]">
               <div className="inline-flex items-center rounded-lg border">
-              <button
-                type="button"
-                aria-label="Kurangkan rounding 1 sen"
-                disabled={effectiveRoundingSen <= minRoundingSen}
-                onClick={() => {
-                  setRoundingMode("manual");
-                  setManualRoundingSen(Math.max(minRoundingSen, effectiveRoundingSen - 1));
-                }}
-                className="h-11 w-11 rounded-l-lg text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40"
-              >
-                −1
-              </button>
+                <button
+                  type="button"
+                  aria-label="Kurangkan rounding 1 sen"
+                  disabled={effectiveRoundingSen <= minRoundingSen}
+                  onClick={() => {
+                    setRoundingMode("manual");
+                    setManualRoundingSen(Math.max(minRoundingSen, effectiveRoundingSen - 1));
+                  }}
+                  className="h-11 w-11 rounded-l-lg text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40"
+                >
+                  −1
+                </button>
                 <span className="min-w-[4.75rem] px-2 text-center font-mono text-xs font-medium tabular-nums">
                   {effectiveRoundingSen === 0
                     ? "RM 0.00"
@@ -385,12 +386,12 @@ function EditBillSheetInner({
                 <Upload /> Upload QR DuitNow
               </Button>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2.5">
               <BankSelect
                 label="Nama bank"
                 value={bankName}
                 onChange={setBankName}
-                className="flex-1"
+                className="w-full"
               />
               <Input
                 aria-label="No. akaun"
@@ -398,7 +399,7 @@ function EditBillSheetInner({
                 value={bankAccountNo}
                 onChange={(e) => setBankAccountNo(e.target.value)}
                 placeholder="No. Akaun"
-                className="h-11 flex-1 self-end font-mono"
+                className="h-11 w-full font-mono"
               />
             </div>
           </div>
@@ -538,10 +539,18 @@ function EditBillSheetInner({
             </Button>
           </div>
 
-          <Button className="h-12 text-base font-semibold" disabled={saving} onClick={() => void save()}>
+          </div>
+        </div>
+
+        {/* Sticky drawer footer — Simpan Edit never scrolls away */}
+        <div className="shrink-0 border-t bg-card px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <Button
+            className="h-12 w-full rounded-xl text-base font-semibold"
+            disabled={saving}
+            onClick={() => void save()}
+          >
             <Check /> {saving ? "Menyimpan…" : "Simpan Edit"}
           </Button>
-          </div>
         </div>
       </SheetContent>
     </Sheet>

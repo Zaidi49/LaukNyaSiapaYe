@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Minus, Plus, Pencil, Share2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "cn";
@@ -73,6 +72,8 @@ export function SplitRoom(props: SplitRoomProps) {
   const [refundDone, setRefundDone] = useState("");
   const [pickNamePrompt, setPickNamePrompt] = useState(false);
   const [duplicateNameMatch, setDuplicateNameMatch] = useState<BillParticipant | null>(null);
+  const [showJoinInput, setShowJoinInput] = useState(false);
+  const [activeTab, setActiveTab] = useState<"lauk" | "status">("lauk");
   const identityCardRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -314,6 +315,10 @@ export function SplitRoom(props: SplitRoomProps) {
       ? Math.min(100, Math.round((calc.claimedGrandTotalSen / calc.grandTotalSen) * 100))
       : 0;
   const allClaimed = calc.grandTotalSen > 0 && progressPct >= 100;
+  // Amber dot on the Status tab when someone still owes money.
+  const unpaidActiveCount = calc.participants.filter(
+    (p) => !p.isPaid && p.totalSen > 0 && p.name.trim().toLowerCase() !== bill.hostName.trim().toLowerCase(),
+  ).length;
   // Animated display value: ticks up/down when claims change the total.
   const myAnimatedTotalSen = useAnimatedNumber(myCalc?.totalSen ?? 0);
 
@@ -405,8 +410,14 @@ export function SplitRoom(props: SplitRoomProps) {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pb-28">
-      {/* Sticky top bar */}
-      <div className="sticky top-0 z-30 -mx-4 border-b border-dashed bg-background px-4 py-3 shadow-xs">
+      {/* Compact sticky header: title row, progress, identity strip, tabs */}
+      <div
+        ref={identityCardRef}
+        className={cn(
+          "sticky top-0 z-30 -mx-4 border-b bg-card/95 px-4 pt-3 pb-2.5 backdrop-blur",
+          pickNamePrompt && !me && "ring-2 ring-inset ring-alert/50",
+        )}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             <Button
@@ -442,7 +453,7 @@ export function SplitRoom(props: SplitRoomProps) {
               )}
               onClick={copyRoomLink}
             >
-              {copied ? <Check className="size-4" /> : <Copy />} {copied ? "Link Disalin!" : "Kongsi Link"}
+              {copied ? <Check className="size-4" /> : <Copy />} {copied ? "Link Disalin!" : "Kongsi"}
             </Button>
           </div>
         </div>
@@ -451,12 +462,206 @@ export function SplitRoom(props: SplitRoomProps) {
             {allClaimed ? "Semua dah dituntut 🎉" : "Dituntut"}
           </span>
           <span className="font-mono font-semibold tabular-nums">
-            {formatRM(calc.claimedGrandTotalSen)} / {formatRM(calc.grandTotalSen)}
+            {formatRM(calc.claimedGrandTotalSen)} / {formatRM(calc.grandTotalSen)} ({progressPct}%)
           </span>
         </div>
         <div className={cn("mt-1.5", allClaimed && "animate-settle-glow rounded-full")}>
           <Progress value={progressPct} aria-label="Progress tuntutan bil" />
         </div>
+
+        {/* Horizontal avatar identity strip */}
+        {pickNamePrompt && !me && (
+          <p
+            role="status"
+            className="mt-2 rounded-lg bg-alert/10 px-3 py-2 text-xs font-medium text-alert"
+          >
+            Pilih nama kau atau taip nama baru dulu sebelum tanda lauk.
+          </p>
+        )}
+        {duplicateNameMatch && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs text-alert">
+            <span>
+              Nama &apos;{duplicateNameMatch.name}&apos; dah ada dalam bil ni. Kalau kau{" "}
+              {duplicateNameMatch.name}, tekan &apos;Ya, Itu Saya&apos; — atau taip nama lain.
+            </span>
+            <span className="flex gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                className="h-9"
+                onClick={() => {
+                  const match = duplicateNameMatch;
+                  setDuplicateNameMatch(null);
+                  setNameInput("");
+                  setPickNamePrompt(false);
+                  const isHostMatch =
+                    match.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase();
+                  if (isHostMatch && !isHostDevice && !hasHostToken) {
+                    // Selecting the Host identity on another device still
+                    // needs the host confirmation (and grants no token).
+                    setConfirmHostPill(true);
+                    return;
+                  }
+                  setPickedMeId(match.id);
+                  writeLocalStorage(ME_KEY(bill.id), match.id);
+                }}
+              >
+                Ya, Itu Saya
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                onClick={() => {
+                  setDuplicateNameMatch(null);
+                  nameInputRef.current?.focus();
+                }}
+              >
+                Tukar Nama
+              </Button>
+            </span>
+          </div>
+        )}
+        {confirmHostPill && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs text-alert">
+            <span>
+              Ini Host bil ({bill.hostName}). Pasti kau {bill.hostName}?
+            </span>
+            <span className="flex gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                className="h-9"
+                onClick={() => {
+                  writeLocalStorage(`lauksiapa_host_${bill.id}`, "1");
+                  setConfirmHostPill(false);
+                  const hostP = participants.find(
+                    (x) => x.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase(),
+                  );
+                  if (hostP) {
+                    setPickedMeId(hostP.id);
+                    writeLocalStorage(ME_KEY(bill.id), hostP.id);
+                  }
+                }}
+              >
+                Ya, Saya Host
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                onClick={() => setConfirmHostPill(false)}
+              >
+                Batal
+              </Button>
+            </span>
+          </div>
+        )}
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-1">
+          {participants.map((p) => {
+            const isHostPill = p.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase();
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={p.id === meId}
+                onClick={() => {
+                  if (isHostPill && !isHostDevice) {
+                    // Guardrail: don't switch until they confirm they're the host.
+                    setConfirmHostPill(true);
+                    return;
+                  }
+                  setPickedMeId(p.id);
+                  setPickNamePrompt(false);
+                  writeLocalStorage(ME_KEY(bill.id), p.id);
+                }}
+                className={cn(
+                  "h-10 shrink-0 rounded-full border pl-1.5 pr-3 text-xs font-semibold flex items-center gap-1.5 transition-colors",
+                  p.id === meId
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-muted",
+                )}
+              >
+                <span
+                  className={cn(
+                    "size-6 rounded-full flex items-center justify-center text-xs font-bold",
+                    p.id === meId ? "bg-primary-foreground/20" : "bg-muted",
+                  )}
+                >
+                  {p.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <span className="truncate max-w-[7rem]">
+                  {p.name}
+                  {isHostPill ? " · Host" : ""}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowJoinInput((v) => !v)}
+            className="h-10 shrink-0 rounded-full border border-dashed px-3 text-xs font-semibold text-muted-foreground hover:bg-muted"
+          >
+            + Nama
+          </button>
+        </div>
+        {(showJoinInput || (pickNamePrompt && !me) || (participants.length <= 1 && !me)) && (
+          <div className="mt-2 flex gap-2">
+            <Input
+              ref={nameInputRef}
+              aria-label="Nama kau"
+              value={nameInput}
+              onChange={(e) => {
+                setNameInput(e.target.value);
+                setDuplicateNameMatch(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void join();
+              }}
+              placeholder="Nama kau?"
+              className="h-11 flex-1"
+            />
+            <Button className="h-11" disabled={joining} onClick={() => void join()}>
+              {joining ? "Masuk…" : "Masuk"}
+            </Button>
+          </div>
+        )}
+
+        {/* 2-tab segmented switch */}
+        <div className="mt-2.5 grid grid-cols-2 rounded-xl bg-muted p-1 text-xs font-semibold">
+          <button
+            type="button"
+            aria-pressed={activeTab === "lauk"}
+            onClick={() => setActiveTab("lauk")}
+            className={cn(
+              "flex h-9 items-center justify-center gap-1.5 rounded-lg transition-colors",
+              activeTab === "lauk"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Senarai Lauk ({items.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === "status"}
+            onClick={() => setActiveTab("status")}
+            className={cn(
+              "flex h-9 items-center justify-center gap-1.5 rounded-lg transition-colors",
+              activeTab === "status"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Status Bayar ({participants.length})
+            {unpaidActiveCount > 0 && (
+              <span className="size-1.5 rounded-full bg-alert" aria-label={`${unpaidActiveCount} belum bayar`} />
+            )}
+          </button>
+        </div>
+
         {mutationError && (
           <p role="alert" className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
             {mutationError}
@@ -531,205 +736,43 @@ export function SplitRoom(props: SplitRoomProps) {
         )}
       </div>
 
-      <div className="flex flex-col gap-4 pt-4 pb-36">
-        {/* Zero-login identity strip */}
-        <Card
-          ref={identityCardRef}
-          className={cn(pickNamePrompt && !me && "border-alert/60 ring-2 ring-alert/50")}
-        >
-          <CardContent className="flex flex-wrap items-center gap-2 p-3">
-            <span className="text-xs font-medium text-muted-foreground">Siapa kau?</span>
-            {pickNamePrompt && !me && (
-              <p
-                role="status"
-                className="w-full rounded-lg bg-alert/10 px-3 py-2 text-xs font-medium text-alert"
-              >
-                Pilih nama kau atau taip nama baru dulu sebelum tanda lauk.
-              </p>
-            )}
-            {duplicateNameMatch && (
-              <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs text-alert">
-                <span>
-                  Nama &apos;{duplicateNameMatch.name}&apos; dah ada dalam bil ni. Kalau kau{" "}
-                  {duplicateNameMatch.name}, tekan &apos;Ya, Itu Saya&apos; — atau taip nama lain.
-                </span>
-                <span className="flex gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-9"
-                    onClick={() => {
-                      const match = duplicateNameMatch;
-                      setDuplicateNameMatch(null);
-                      setNameInput("");
-                      setPickNamePrompt(false);
-                      const isHostMatch =
-                        match.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase();
-                      if (isHostMatch && !isHostDevice && !hasHostToken) {
-                        // Selecting the Host identity on another device still
-                        // needs the host confirmation (and grants no token).
-                        setConfirmHostPill(true);
-                        return;
-                      }
-                      setPickedMeId(match.id);
-                      writeLocalStorage(ME_KEY(bill.id), match.id);
-                    }}
-                  >
-                    Ya, Itu Saya
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-9"
-                    onClick={() => {
-                      setDuplicateNameMatch(null);
-                      nameInputRef.current?.focus();
-                    }}
-                  >
-                    Tukar Nama
-                  </Button>
-                </span>
-              </div>
-            )}
-            {participants.map((p) => {
-              const isHostPill = p.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase();
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={p.id === meId}
-                  onClick={() => {
-                    if (isHostPill && !isHostDevice) {
-                      // Guardrail: don't switch until they confirm they're the host.
-                      setConfirmHostPill(true);
-                      return;
-                    }
-                    setPickedMeId(p.id);
-                    setPickNamePrompt(false);
-                    writeLocalStorage(ME_KEY(bill.id), p.id);
-                  }}
-                  className={cn(
-                    "flex h-11 max-w-[11rem] items-center overflow-hidden rounded-full border px-4 text-sm font-semibold transition-colors",
-                    p.id === meId
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-background text-foreground hover:bg-muted",
-                  )}
-                >
-                  <span className="truncate">
-                    {p.name}
-                    {isHostPill ? " · Host" : ""}
-                  </span>
-                </button>
-              );
-            })}
-            {confirmHostPill && (
-              <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs text-alert">
-                <span>
-                  Ini Host bil ({bill.hostName}). Pasti kau {bill.hostName}?
-                </span>
-                <span className="flex gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-9"
-                    onClick={() => {
-                      writeLocalStorage(`lauksiapa_host_${bill.id}`, "1");
-                      setConfirmHostPill(false);
-                      const hostP = participants.find(
-                        (x) => x.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase(),
-                      );
-                      if (hostP) {
-                        setPickedMeId(hostP.id);
-                        writeLocalStorage(ME_KEY(bill.id), hostP.id);
-                      }
-                    }}
-                  >
-                    Ya, Saya Host
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-9"
-                    onClick={() => setConfirmHostPill(false)}
-                  >
-                    Batal
-                  </Button>
-                </span>
-              </div>
-            )}
-            <div className="flex w-full gap-2">
-              <Input
-                ref={nameInputRef}
-                aria-label="Nama kau"
-                value={nameInput}
-                onChange={(e) => {
-                  setNameInput(e.target.value);
-                  setDuplicateNameMatch(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void join();
-                }}
-                placeholder="Nama kau?"
-                className="h-11 flex-1"
-              />
-              <Button className="h-11" disabled={joining} onClick={() => void join()}>
-                {joining ? "Masuk…" : "Masuk"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="flex flex-col gap-3 pt-3 pb-36">
 
-        {/* Thermal receipt item list — looks like the actual mamak receipt */}
-        <section aria-label="Senarai lauk" className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Lauk Siapa Ni? Tanda lauk kau:</h2>
-          <div className="receipt-card rounded-b-lg rounded-t-sm px-4 pb-4 pt-3">
-            <p className="mb-1 text-center font-mono text-xs tracking-[0.2em] text-muted-foreground">
-              ~ {bill.restaurantName.toUpperCase()} ~
-            </p>
-            <p className="mb-3 text-center font-mono text-[10px] text-muted-foreground">
-              ---- TANDA LAUK KAU ----
-            </p>
+        {activeTab === "lauk" ? (
+        <section aria-label="Senarai lauk" className="flex flex-col gap-2.5">
           {items.map((item) => {
             const status = calc.items.find((s) => s.itemId === item.id);
             const myClaim = meId ? claimFor(item.id, meId) : undefined;
             const claimerNames = itemClaimerPills(item);
+            const isMine = (myClaim?.qtyClaimed ?? 0) > 0;
             const perPersonSen =
-              item.isShared && claimerNames.length > 0
+              claimerNames.length > 0 && (item.isShared || item.qty === 1)
                 ? Math.floor(item.totalPriceSen / claimerNames.length)
-                : status && claimerNames.length > 0 && item.qty === 1
-                  ? Math.floor(item.totalPriceSen / claimerNames.length)
-                  : null;
+                : null;
 
-            return (
-              <div
-                key={item.id}
-                className="flex flex-col gap-2 border-b border-dashed border-foreground/15 pb-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                    {item.qty > 1 && !item.isShared && (
-                      <span className="font-mono tabular-nums text-muted-foreground">
-                        {item.qty}x{" "}
-                      </span>
-                    )}
-                    {item.name}
-                    {item.isShared && (
-                      <Badge variant="outline" className="ml-1.5 border-alert/40 text-alert">
-                        Kongsi
-                      </Badge>
-                    )}
-                  </span>
-                  <span className="shrink-0 font-mono text-sm tabular-nums text-foreground/80">
-                    {formatRM(item.totalPriceSen)}
-                  </span>
-                </div>
-
-                {item.qty > 1 && !item.isShared ? (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center rounded-lg border">
+            if (item.qty > 1 && !item.isShared) {
+              // Multi-qty personal card with compact stepper.
+              return (
+                <div
+                  key={item.id}
+                  className={cn(
+                    "rounded-xl border p-3.5 transition-colors",
+                    isMine ? "border-primary/45 bg-primary/[0.06]" : "border-border bg-card",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">
+                        <span className="font-mono text-muted-foreground">{item.qty}x </span>
+                        {item.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground font-mono tabular-nums">
+                        {formatRM(item.totalPriceSen)} ·{" "}
+                        <span className="font-sans">{status?.claimedQty ?? 0}/{item.qty} dituntut</span>
+                      </p>
+                    </div>
+                    <div className="shrink-0">
+                      <div className="inline-flex items-center rounded-xl border bg-background">
                         <button
                           type="button"
                           aria-label="Kurang tuntutan"
@@ -745,11 +788,11 @@ export function SplitRoom(props: SplitRoomProps) {
                               optimisticClaim(item.id, meId, Math.max(0, (myClaim?.qtyClaimed ?? 0) - 1)),
                             )
                           }
-                          className="flex size-11 items-center justify-center rounded-l-lg hover:bg-muted disabled:opacity-40"
+                          className="flex size-11 items-center justify-center rounded-l-xl hover:bg-muted disabled:opacity-40"
                         >
                           <Minus className="size-4" />
                         </button>
-                        <span className="w-16 text-center font-mono text-sm tabular-nums">
+                        <span className="w-11 text-center font-mono text-xs font-bold tabular-nums">
                           {myClaim?.qtyClaimed ?? 0}/{item.qty}
                         </span>
                         <button
@@ -771,116 +814,29 @@ export function SplitRoom(props: SplitRoomProps) {
                             );
                           }}
                           className={cn(
-                            "flex size-11 items-center justify-center rounded-r-lg hover:bg-muted disabled:opacity-40",
+                            "flex size-11 items-center justify-center rounded-r-xl hover:bg-muted disabled:opacity-40",
                             !meId && "opacity-75",
                           )}
                         >
                           <Plus className="size-4" />
                         </button>
                       </div>
-                      <span className="text-xs text-muted-foreground">
-                        {status?.claimedQty ?? 0}/{item.qty} dituntut
-                      </span>
-                      <button
-                        type="button"
-                        aria-pressed={item.isShared}
-                        onClick={() => {
-                          if (!requireIdentity()) return;
-                          void post(
-                            "/claim",
-                            {
-                              itemId: item.id,
-                              participantId: meId,
-                              qtyClaimed: 1,
-                              toggleShared: true,
-                            },
-                            optimisticToggleShared(item.id),
-                          );
-                        }}
-                        className={cn(
-                          "h-11 rounded-lg border border-dashed px-3 text-xs font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40",
-                          !meId && "opacity-75",
-                        )}
-                      >
-                        Jadikan Kongsi
-                      </button>
                     </div>
-                    {claimerNames.length > 0 && (
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        {claimerNames.map((n) => (
-                          <Badge key={n} variant="secondary" className="animate-claim-pop max-w-[11rem] overflow-hidden"><span className="truncate">{n}</span></Badge>
-                        ))}
-                      </div>
-                    )}
                   </div>
-                ) : item.qty > 1 && item.isShared ? (
-                  <div className="flex flex-col gap-1.5">
-                    <p className="text-xs font-medium text-alert">
-                      Kongsi semua {item.qty} unit
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        aria-pressed={(myClaim?.qtyClaimed ?? 0) > 0}
-                        onClick={() => {
-                          if (!requireIdentity()) return;
-                          void post(
-                            "/claim",
-                            {
-                              itemId: item.id,
-                              participantId: meId,
-                              qtyClaimed: (myClaim?.qtyClaimed ?? 0) > 0 ? 0 : 1,
-                            },
-                            optimisticClaim(item.id, meId, (myClaim?.qtyClaimed ?? 0) > 0 ? 0 : 1),
-                          );
-                        }}
-                        className={cn(
-                          "h-11 flex-1 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-40",
-                          (myClaim?.qtyClaimed ?? 0) > 0
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-dashed border-border text-foreground hover:bg-muted",
-                          !meId && "opacity-75",
-                        )}
-                        key={`${item.id}-shared-claim-${(myClaim?.qtyClaimed ?? 0) > 0}`}
-                      >
-                        {(myClaim?.qtyClaimed ?? 0) > 0 ? "Dituntut ✓ (tap untuk buang)" : "Tanda lauk ni"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!requireIdentity()) return;
-                          void post(
-                            "/claim",
-                            {
-                              itemId: item.id,
-                              participantId: meId,
-                              qtyClaimed: 1,
-                              toggleShared: true,
-                            },
-                            optimisticToggleShared(item.id),
-                          );
-                        }}
-                        className={cn(
-                          "h-11 rounded-lg border border-dashed px-3 text-xs font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40",
-                          !meId && "opacity-75",
-                        )}
-                      >
-                        Batal Kongsi
-                      </button>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      {claimerNames.map((n) => (
+                        <Badge
+                          key={n}
+                          variant="secondary"
+                          className="animate-claim-pop max-w-[11rem] overflow-hidden"
+                        >
+                          <span className="truncate">{n}</span>
+                        </Badge>
+                      ))}
                     </div>
-                    {claimerNames.length > 0 && (
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        {claimerNames.map((n) => (
-                          <Badge key={n} variant="secondary" className="animate-claim-pop max-w-[11rem] overflow-hidden"><span className="truncate">{n}</span></Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1.5">
                     <button
                       type="button"
-                      aria-pressed={(myClaim?.qtyClaimed ?? 0) > 0}
                       onClick={() => {
                         if (!requireIdentity()) return;
                         void post(
@@ -888,48 +844,201 @@ export function SplitRoom(props: SplitRoomProps) {
                           {
                             itemId: item.id,
                             participantId: meId,
-                            qtyClaimed: (myClaim?.qtyClaimed ?? 0) > 0 ? 0 : 1,
+                            qtyClaimed: 1,
+                            toggleShared: true,
                           },
-                          optimisticClaim(item.id, meId, (myClaim?.qtyClaimed ?? 0) > 0 ? 0 : 1),
+                          optimisticToggleShared(item.id),
                         );
                       }}
                       className={cn(
-                        "h-11 rounded-lg border text-sm font-semibold transition-colors disabled:opacity-40",
-                        (myClaim?.qtyClaimed ?? 0) > 0
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-dashed border-border text-foreground hover:bg-muted",
+                        "h-9 rounded-lg border border-dashed px-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted",
                         !meId && "opacity-75",
                       )}
-                      key={`${item.id}-claim-${(myClaim?.qtyClaimed ?? 0) > 0}`}
                     >
-                      {(myClaim?.qtyClaimed ?? 0) > 0 ? "Dituntut ✓ (tap untuk buang)" : "Tanda lauk ni"}
+                      Jadikan Kongsi
                     </button>
-                    {claimerNames.length > 0 && (
-                      <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                        {claimerNames.length >= 2 && perPersonSen !== null && (
-                          <span className="font-medium text-alert">
-                            Kongsi · {claimerNames.length} orang ({formatRM(perPersonSen)}/org)
-                          </span>
-                        )}
-                        {claimerNames.map((n) => (
-                          <Badge key={n} variant="secondary" className="animate-claim-pop max-w-[11rem] overflow-hidden"><span className="truncate">{n}</span></Badge>
-                        ))}
-                      </p>
-                    )}
                   </div>
+                </div>
+              );
+            }
+
+            if (item.qty > 1 && item.isShared) {
+              // Multi-qty shared: whole card toggles the claim, nested
+              // Batal Kongsi needs a div role=button wrapper (no nested buttons).
+              return (
+                <div
+                  key={item.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isMine}
+                  onClick={() => {
+                    if (!requireIdentity()) return;
+                    void post(
+                      "/claim",
+                      {
+                        itemId: item.id,
+                        participantId: meId,
+                        qtyClaimed: isMine ? 0 : 1,
+                      },
+                      optimisticClaim(item.id, meId, isMine ? 0 : 1),
+                    );
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      (e.currentTarget as HTMLElement).click();
+                    }
+                  }}
+                  className={cn(
+                    "rounded-xl border p-3.5 transition-all active:scale-[0.99] cursor-pointer",
+                    isMine
+                      ? "border-primary/45 bg-primary/[0.06]"
+                      : "border-border bg-card hover:border-primary/35",
+                    !meId && "opacity-85",
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={cn(
+                        "size-6 rounded-full shrink-0 flex items-center justify-center",
+                        isMine
+                          ? "bg-primary text-primary-foreground animate-claim-pop"
+                          : "border-2 border-muted-foreground/30 bg-background",
+                      )}
+                    >
+                      {isMine && <Check className="size-3.5" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">
+                        {item.name}
+                        <Badge variant="outline" className="ml-1.5 border-alert/40 text-alert">
+                          Kongsi
+                        </Badge>
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        {claimerNames.length === 0 ? (
+                          "Tap baris ni untuk tanda"
+                        ) : (
+                          <>
+                            <span className="font-medium text-alert">Kongsi semua {item.qty} unit</span>
+                            {claimerNames.map((n) => (
+                              <Badge
+                                key={n}
+                                variant="secondary"
+                                className="animate-claim-pop max-w-[11rem] overflow-hidden"
+                              >
+                                <span className="truncate">{n}</span>
+                              </Badge>
+                            ))}
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-right font-mono text-sm font-bold tabular-nums">
+                      {formatRM(item.totalPriceSen)}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex justify-end border-t pt-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!requireIdentity()) return;
+                        void post(
+                          "/claim",
+                          {
+                            itemId: item.id,
+                            participantId: meId,
+                            qtyClaimed: 1,
+                            toggleShared: true,
+                          },
+                          optimisticToggleShared(item.id),
+                        );
+                      }}
+                      className={cn(
+                        "h-9 rounded-lg border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted",
+                        !meId && "opacity-75",
+                      )}
+                    >
+                      Batal Kongsi
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
+            // Single-qty: the whole card is the toggle button.
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={isMine}
+                onClick={() => {
+                  if (!requireIdentity()) return;
+                  void post(
+                    "/claim",
+                    {
+                      itemId: item.id,
+                      participantId: meId,
+                      qtyClaimed: isMine ? 0 : 1,
+                    },
+                    optimisticClaim(item.id, meId, isMine ? 0 : 1),
+                  );
+                }}
+                className={cn(
+                  "rounded-xl border p-3.5 transition-all active:scale-[0.99] cursor-pointer text-left",
+                  isMine
+                    ? "border-primary/45 bg-primary/[0.06]"
+                    : "border-border bg-card hover:border-primary/35",
+                  !meId && "opacity-85",
                 )}
-              </div>
+              >
+                <div className="flex items-center gap-3">
+                  <span
+                    className={cn(
+                      "size-6 rounded-full shrink-0 flex items-center justify-center",
+                      isMine
+                        ? "bg-primary text-primary-foreground animate-claim-pop"
+                        : "border-2 border-muted-foreground/30 bg-background",
+                    )}
+                  >
+                    {isMine && <Check className="size-3.5" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{item.name}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {claimerNames.length === 0 ? (
+                        "Tap baris ni untuk tanda"
+                      ) : (
+                        <>
+                          {claimerNames.length >= 2 && perPersonSen !== null && (
+                            <span className="font-medium text-alert">
+                              Kongsi · {formatRM(perPersonSen)}/org
+                            </span>
+                          )}
+                          {claimerNames.map((n) => (
+                            <span
+                              key={n}
+                              className="animate-claim-pop inline-flex max-w-[7rem] items-center overflow-hidden rounded-full bg-muted px-2 py-0.5"
+                            >
+                              <span className="truncate">{n}</span>
+                            </span>
+                          ))}
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-right font-mono text-sm font-bold tabular-nums">
+                    {formatRM(item.totalPriceSen)}
+                  </span>
+                </div>
+              </button>
             );
           })}
-          </div>
         </section>
-
-        {/* Everyone & pay status board */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Semua Orang & Status Bayar</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2.5">
+        ) : (
+        <section aria-label="Status bayar" className="flex flex-col gap-2.5">
+          <div className="rounded-2xl border bg-card divide-y divide-border overflow-hidden">
             {calc.participants.map((p) => {
               const isHostRow =
                 p.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase();
@@ -942,80 +1051,87 @@ export function SplitRoom(props: SplitRoomProps) {
                   : p.totalSen === 0
                     ? { label: "Belum Tuntut", cls: "border-border text-muted-foreground" }
                     : { label: "Belum Bayar", cls: "border-alert/40 text-alert" };
+              const hasActions =
+                (isHost && !p.isPaid && p.totalSen > 0) ||
+                (isHost && hasHostToken && !isHostRow && !p.isPaid && p.totalSen === 0) ||
+                overpaidAlerts[p.participantId];
               return (
-              <div
-                key={p.participantId}
-                className="flex items-center justify-between gap-2 border-b border-dashed pb-2.5 last:border-0 last:pb-0"
-              >
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-sm font-medium">{p.name}</span>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                    <Badge variant="outline" className={cn("w-fit", statusBadge.cls)}>
-                      {statusBadge.label}
-                    </Badge>
-                    {overpaidAlerts[p.participantId] && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="inline-flex h-7 items-center rounded-lg border border-alert/40 bg-alert/10 px-2 text-xs font-semibold text-alert">
-                          Lebih bayar {formatRM(overpaidAlerts[p.participantId].refundSen)} · Refund
-                        </span>
-                        <button
-                          type="button"
-                          className="inline-flex h-7 items-center rounded-lg border border-alert/40 bg-alert/10 px-2 text-xs font-semibold text-alert transition-colors hover:bg-alert/20"
-                          onClick={() => {
-                            const name = overpaidAlerts[p.participantId].name;
-                            setRefundDone(`Refund kepada ${name} ditanda selesai ✓`);
-                            dismissOverpaid(p.participantId);
-                            setTimeout(() => setRefundDone(""), 4000);
-                          }}
-                        >
-                          Dah Refund ✓
-                        </button>
-                      </div>
-                    )}
+                <div key={p.participantId} className="p-3.5 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="size-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold shrink-0">
+                        {p.name.trim().charAt(0).toUpperCase() || "?"}
+                      </span>
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate text-sm font-semibold">{p.name}</span>
+                        <Badge variant="outline" className={cn("w-fit", statusBadge.cls)}>
+                          {statusBadge.label}
+                        </Badge>
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-sm font-bold tabular-nums">
+                      {formatRM(p.totalSen)}
+                    </span>
                   </div>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="font-mono text-sm font-semibold tabular-nums">
-                    {formatRM(p.totalSen)}
-                  </span>
-                  <div className="flex gap-1.5">
-                    {isHost && !p.isPaid && p.totalSen > 0 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-11"
-                        onClick={() => whatsAppCollect(participants.find((x) => x.id === p.participantId)!)}
-                      >
-                        <Share2 className="size-3.5" /> Kutip via WhatsApp
-                      </Button>
-                    )}
-                    {isHost &&
-                      hasHostToken &&
-                      !isHostRow &&
-                      !p.isPaid &&
-                      p.totalSen === 0 && (
+                  {hasActions && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isHost && !p.isPaid && p.totalSen > 0 && (
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-11 px-2.5"
-                          aria-label={`Buang ${p.name}`}
-                          onClick={() => void removeParticipant(p.participantId)}
+                          className="h-11"
+                          onClick={() => whatsAppCollect(participants.find((x) => x.id === p.participantId)!)}
                         >
-                          <X className="size-3.5" /> Buang
+                          <Share2 className="size-3.5" /> Kutip via WhatsApp
                         </Button>
                       )}
-                  </div>
+                      {isHost &&
+                        hasHostToken &&
+                        !isHostRow &&
+                        !p.isPaid &&
+                        p.totalSen === 0 && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-11 px-2.5"
+                            aria-label={`Buang ${p.name}`}
+                            onClick={() => void removeParticipant(p.participantId)}
+                          >
+                            <X className="size-3.5" /> Buang
+                          </Button>
+                        )}
+                      {overpaidAlerts[p.participantId] && (
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="inline-flex h-7 items-center rounded-lg border border-alert/40 bg-alert/10 px-2 text-xs font-semibold text-alert">
+                            Lebih bayar {formatRM(overpaidAlerts[p.participantId].refundSen)} · Refund
+                          </span>
+                          <button
+                            type="button"
+                            className="inline-flex h-7 items-center rounded-lg border border-alert/40 bg-alert/10 px-2 text-xs font-semibold text-alert transition-colors hover:bg-alert/20"
+                            onClick={() => {
+                              const name = overpaidAlerts[p.participantId].name;
+                              setRefundDone(`Refund kepada ${name} ditanda selesai ✓`);
+                              dismissOverpaid(p.participantId);
+                              setTimeout(() => setRefundDone(""), 4000);
+                            }}
+                          >
+                            Dah Refund ✓
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
+        )}
       </div>
 
-      {/* Sticky bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-dashed bg-background/95 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-3">
+      {/* Desktop-matched sticky bottom bar */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20">
+        <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center justify-between gap-3 border-t bg-card/95 px-4 py-3 shadow-lg backdrop-blur sm:rounded-t-2xl sm:border-x">
           {!me ? (
             <>
               <div className="flex flex-col">

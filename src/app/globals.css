@@ -51,27 +51,27 @@
 }
 
 :root {
-  --background: #faf8f4; /* warm paper */
-  --foreground: #1a1816; /* kopitiam ink */
+  --background: #f7f8f9; /* clean alabaster */
+  --foreground: #111827;
   --card: #ffffff;
-  --card-foreground: #1a1816;
+  --card-foreground: #111827;
   --popover: #ffffff;
-  --popover-foreground: #1a1816;
+  --popover-foreground: #111827;
   --primary: #0f766e; /* mamak emerald */
   --primary-foreground: #ffffff;
-  --secondary: #f1efe9;
-  --secondary-foreground: #1a1816;
-  --muted: #f1efe9;
-  --muted-foreground: #6b655e;
-  --accent: #f1efe9;
-  --accent-foreground: #1a1816;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #111827;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #111827;
   --destructive: #dc2626;
   --alert: #d97706; /* teh tarik amber (unclaimed / kongsi) */
   --settled: #16a34a; /* dah bayar */
-  --border: #e7e2d8;
-  --input: #e7e2d8;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
   --ring: #0f766e;
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 }
 
 @layer base {

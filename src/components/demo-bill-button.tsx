@@ -44,7 +44,7 @@ export function DemoBillButton() {
     <Button
       type="button"
       variant="outline"
-      className="h-11 w-full text-sm font-semibold"
+      className="h-11 w-full rounded-xl bg-card text-xs font-semibold hover:bg-muted/60"
       disabled={fetching || isPending}
       onClick={() => void create()}
     >

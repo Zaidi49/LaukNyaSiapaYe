@@ -2,12 +2,12 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Minus, Plus, Upload, X } from "lucide-react";
+import { Camera, ChevronDown, ChevronUp, Loader2, Minus, Plus, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { BankSelect } from "@/components/bank-select";
+import { DemoBillButton } from "@/components/demo-bill-button";
 import { cn } from "cn";
 import { computeBnmRoundingSen, formatRM } from "@/lib/calc";
 import { compressQrImage, compressReceiptImage } from "@/lib/compress-image";
@@ -61,6 +61,10 @@ export function CreateBillForm() {
   const [scanProgress, setScanProgress] = useState("");
   const [scanInfo, setScanInfo] = useState("");
   const [scanError, setScanError] = useState("");
+  // Progressive disclosure: manual entry stays hidden until asked for (or a
+  // scan completes/fails — then the review form opens itself).
+  const [formOpen, setFormOpen] = useState(false);
+  const [chargesOpen, setChargesOpen] = useState(false);
 
   // Auto-remembered host payment details (QR, bank, account) across bills.
   const savedPayment = useLocalStorageJson<SavedPayment>(PAYMENT_KEY, {
@@ -146,6 +150,8 @@ export function CreateBillForm() {
     } finally {
       setScanProgress("");
       setScanning(false);
+      // Scanned items or the manual-fallback path both need the form visible.
+      setFormOpen(true);
     }
   }
 
@@ -243,11 +249,7 @@ export function CreateBillForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Cipta Bil Baru</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
         <input
           ref={receiptRef}
           type="file"
@@ -260,19 +262,63 @@ export function CreateBillForm() {
             e.target.value = "";
           }}
         />
-        <Button
-          type="button"
-          className="h-12 text-base font-semibold"
-          disabled={scanning}
-          onClick={() => receiptRef.current?.click()}
-        >
-          <Camera /> {scanning ? (scanProgress || "Membaca resit…") : "Scan / Upload Resit (ILMU Vision)"}
-        </Button>
+
+        {/* Scan-first hero dropzone */}
+        <div className="rounded-2xl border-2 border-dashed border-primary/35 bg-card p-5 text-center shadow-xs">
+          <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Camera className="size-5" aria-hidden="true" />
+          </div>
+          <p className="mt-2.5 text-sm font-bold">Snap / Upload Gambar Resit</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Sokong resit panjang (multi-gambar) · AI baca automatik
+          </p>
+          <Button
+            type="button"
+            className="mt-3.5 h-12 w-full rounded-xl text-sm font-semibold"
+            disabled={scanning}
+            onClick={() => receiptRef.current?.click()}
+          >
+            {scanning ? (
+              <>
+                <Loader2 className="animate-spin" /> {scanProgress || "Membaca resit…"}
+              </>
+            ) : (
+              <>
+                <Camera /> Mula Scan Resit
+              </>
+            )}
+          </Button>
+        </div>
+
+        <DemoBillButton />
+
+        {/* Manual entry toggle */}
+        <div className="rounded-xl border bg-card overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={formOpen}
+            onClick={() => setFormOpen((v) => !v)}
+            className="flex min-h-12 w-full items-center justify-between px-4 py-3 text-xs font-semibold hover:bg-muted/50"
+          >
+            <span>
+              {hasScannedOrItems
+                ? `Semak & Edit Bil (${items.filter((it) => it.name.trim() || it.rm.trim()).length} item)`
+                : "✍️ Atau taip item secara manual"}
+            </span>
+            <span className="flex shrink-0 items-center gap-1">
+              {formOpen ? "Tutup" : "Buka"}{" "}
+              {formOpen ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+            </span>
+          </button>
+        </div>
+
+        {formOpen && (
+        <div className="rounded-2xl border bg-card p-4 shadow-xs flex flex-col gap-4">
         {hasScannedOrItems && !scanning && (
           <Button
             type="button"
             variant="outline"
-            className="h-11"
+            className="h-11 rounded-xl"
             onClick={() => receiptRef.current?.click()}
           >
             <Plus /> Tambah Gambar Resit
@@ -328,7 +374,7 @@ export function CreateBillForm() {
           />
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           <span className="text-sm font-medium">Lauk & Air</span>
           {items.map((it, idx) => {
             const invalid = rowIsInvalid(it);
@@ -337,7 +383,7 @@ export function CreateBillForm() {
             <div
               key={idx}
               className={cn(
-                "flex flex-col gap-1.5 rounded-lg border border-dashed p-2.5",
+                "rounded-xl border bg-background/60 p-3 flex flex-col gap-2",
                 invalid && "border-destructive",
               )}
             >
@@ -346,7 +392,7 @@ export function CreateBillForm() {
                   aria-label={`Nama item ${idx + 1}`}
                   value={it.name}
                   onChange={(e) => updateItem(idx, { name: e.target.value })}
-                  placeholder="cth. Nasi Kandar Ayam Goreng"
+                  placeholder="cth. Nasi Kandar Ayam"
                   className={cn("h-11 flex-1", invalid && !it.name.trim() && "border-destructive")}
                 />
                 <button
@@ -362,7 +408,7 @@ export function CreateBillForm() {
                   <X className="size-4" />
                 </button>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center rounded-lg border">
                   <button
                     type="button"
@@ -384,7 +430,7 @@ export function CreateBillForm() {
                     <Plus className="size-4" />
                   </button>
                 </div>
-                <div className="relative min-w-0 flex-1">
+                <div className="relative min-w-[6.5rem] flex-1">
                   <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 font-mono text-xs text-muted-foreground">
                     RM
                   </span>
@@ -425,7 +471,7 @@ export function CreateBillForm() {
           <Button
             type="button"
             variant="outline"
-            className="h-11"
+            className="h-11 rounded-xl"
             onClick={() => {
               if (error) setError("");
               setItems((prev) => [...prev, { name: "", qty: 1, rm: "", isShared: false }]);
@@ -435,111 +481,134 @@ export function CreateBillForm() {
           </Button>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Caj Kedai</span>
-          <div className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-xs text-muted-foreground">Service Charge</span>
-            {[0, 1000].map((bps) => (
-              <button
-                key={bps}
-                type="button"
-                aria-pressed={serviceChargeBps === bps}
-                onClick={() => setServiceChargeBps(bps)}
-                className={cn(
-                  "h-11 flex-1 rounded-lg border font-mono text-sm tabular-nums transition-colors",
-                  serviceChargeBps === bps
-                    ? "border-primary bg-primary/10 font-semibold text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted",
-                )}
-              >
-                {bps / 100}%
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-xs text-muted-foreground">SST</span>
-            {[0, 600, 800].map((bps) => (
-              <button
-                key={bps}
-                type="button"
-                aria-pressed={sstBps === bps}
-                onClick={() => setSstBps(bps)}
-                className={cn(
-                  "h-11 flex-1 rounded-lg border font-mono text-sm tabular-nums transition-colors",
-                  sstBps === bps
-                    ? "border-primary bg-primary/10 font-semibold text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted",
-                )}
-              >
-                {bps / 100}%
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-xs text-muted-foreground">Rounding</span>
-            <button
-              type="button"
-              aria-pressed={roundingMode === "none"}
-              onClick={() => setRoundingMode("none")}
-              className={cn(
-                "h-11 flex-1 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors",
-                roundingMode === "none"
-                  ? "border-primary bg-primary/10 font-semibold text-primary"
-                  : "border-border text-muted-foreground hover:bg-muted",
-              )}
-            >
-              RM 0.00
-            </button>
-            <button
-              type="button"
-              aria-pressed={roundingMode === "auto"}
-              onClick={() => setRoundingMode("auto")}
-              className={cn(
-                "h-11 flex-1 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors",
-                roundingMode === "auto"
-                  ? "border-primary bg-primary/10 font-semibold text-primary"
-                  : "border-border text-muted-foreground hover:bg-muted",
-              )}
-            >
-              Auto 5-sen
-            </button>
-          </div>
-          <div className="flex items-center gap-2 pl-[6.5rem]">
-            <div className="inline-flex items-center rounded-lg border">
-              <button
-                type="button"
-                aria-label="Kurangkan rounding 1 sen"
-                disabled={effectiveRoundingSen <= minRoundingSen}
-                onClick={() => {
-                  setRoundingMode("manual");
-                  setManualRoundingSen(Math.max(minRoundingSen, effectiveRoundingSen - 1));
-                }}
-                className="h-11 w-11 rounded-l-lg text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40"
-              >
-                −1
-              </button>
-              <span className="min-w-[4.75rem] px-2 text-center font-mono text-xs font-medium tabular-nums">
-                {effectiveRoundingSen === 0
-                  ? "RM 0.00"
-                  : `${effectiveRoundingSen > 0 ? "+" : "-"}${formatRM(Math.abs(effectiveRoundingSen))}`}
+        {/* Collapsible charges accordion */}
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            aria-expanded={chargesOpen}
+            onClick={() => setChargesOpen((v) => !v)}
+            className="flex min-h-11 w-full items-center justify-between rounded-xl border bg-background/60 px-3 py-2 text-xs"
+          >
+            <span className="text-left">
+              <span className="font-semibold">Caj Kedai</span>
+              <span className="text-muted-foreground">
+                {" "}
+                · {serviceChargeBps / 100}% SC · {sstBps / 100}% SST
+                {effectiveRoundingSen !== 0 ? ` · ${formatRM(effectiveRoundingSen)}` : ""}
               </span>
-              <button
-                type="button"
-                aria-label="Tambah rounding 1 sen"
-                onClick={() => {
-                  setRoundingMode("manual");
-                  setManualRoundingSen(Math.min(5, effectiveRoundingSen + 1));
-                }}
-                className="h-11 w-11 rounded-r-lg text-sm font-semibold text-muted-foreground hover:bg-muted"
-              >
-                +1
-              </button>
-            </div>
-            <span className="text-xs text-muted-foreground">
-              {roundingMode === "auto" ? "Auto" : roundingMode === "manual" ? "Manual" : "Tiada"}
             </span>
-          </div>
-          <div className="flex items-baseline justify-between border-dashed pt-2 text-sm">
+            <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+              Ubah
+              {chargesOpen ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+            </span>
+          </button>
+          {chargesOpen && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <span className="w-24 shrink-0 text-xs text-muted-foreground">Service Charge</span>
+                {[0, 1000].map((bps) => (
+                  <button
+                    key={bps}
+                    type="button"
+                    aria-pressed={serviceChargeBps === bps}
+                    onClick={() => setServiceChargeBps(bps)}
+                    className={cn(
+                      "h-11 flex-1 rounded-lg border font-mono text-sm tabular-nums transition-colors",
+                      serviceChargeBps === bps
+                        ? "border-primary bg-primary/10 font-semibold text-primary"
+                        : "border-border text-muted-foreground hover:bg-muted",
+                    )}
+                  >
+                    {bps / 100}%
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-24 shrink-0 text-xs text-muted-foreground">SST</span>
+                {[0, 600, 800].map((bps) => (
+                  <button
+                    key={bps}
+                    type="button"
+                    aria-pressed={sstBps === bps}
+                    onClick={() => setSstBps(bps)}
+                    className={cn(
+                      "h-11 flex-1 rounded-lg border font-mono text-sm tabular-nums transition-colors",
+                      sstBps === bps
+                        ? "border-primary bg-primary/10 font-semibold text-primary"
+                        : "border-border text-muted-foreground hover:bg-muted",
+                    )}
+                  >
+                    {bps / 100}%
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-24 shrink-0 text-xs text-muted-foreground">Rounding</span>
+                <button
+                  type="button"
+                  aria-pressed={roundingMode === "none"}
+                  onClick={() => setRoundingMode("none")}
+                  className={cn(
+                    "h-11 flex-1 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors",
+                    roundingMode === "none"
+                      ? "border-primary bg-primary/10 font-semibold text-primary"
+                      : "border-border text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  RM 0.00
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={roundingMode === "auto"}
+                  onClick={() => setRoundingMode("auto")}
+                  className={cn(
+                    "h-11 flex-1 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors",
+                    roundingMode === "auto"
+                      ? "border-primary bg-primary/10 font-semibold text-primary"
+                      : "border-border text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  Auto 5-sen
+                </button>
+              </div>
+              <div className="flex items-center gap-2 pl-0 sm:pl-[6.5rem]">
+                <div className="inline-flex items-center rounded-lg border">
+                  <button
+                    type="button"
+                    aria-label="Kurangkan rounding 1 sen"
+                    disabled={effectiveRoundingSen <= minRoundingSen}
+                    onClick={() => {
+                      setRoundingMode("manual");
+                      setManualRoundingSen(Math.max(minRoundingSen, effectiveRoundingSen - 1));
+                    }}
+                    className="h-11 w-11 rounded-l-lg text-sm font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40"
+                  >
+                    −1
+                  </button>
+                  <span className="min-w-[4.75rem] px-2 text-center font-mono text-xs font-medium tabular-nums">
+                    {effectiveRoundingSen === 0
+                      ? "RM 0.00"
+                      : `${effectiveRoundingSen > 0 ? "+" : "-"}${formatRM(Math.abs(effectiveRoundingSen))}`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Tambah rounding 1 sen"
+                    onClick={() => {
+                      setRoundingMode("manual");
+                      setManualRoundingSen(Math.min(5, effectiveRoundingSen + 1));
+                    }}
+                    className="h-11 w-11 rounded-r-lg text-sm font-semibold text-muted-foreground hover:bg-muted"
+                  >
+                    +1
+                  </button>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {roundingMode === "auto" ? "Auto" : roundingMode === "manual" ? "Manual" : "Tiada"}
+                </span>
+              </div>
+            </div>
+          )}
+          <div className="flex items-baseline justify-between pt-1 text-sm">
             <span className="text-muted-foreground">Jumlah + caj</span>
             <span className="font-mono text-base font-semibold tabular-nums">
               {formatRM(grandSen)}
@@ -583,11 +652,11 @@ export function CreateBillForm() {
             />
           )}
           {!qrDataUrl && (
-            <Button type="button" variant="outline" className="h-11" onClick={() => fileRef.current?.click()}>
+            <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => fileRef.current?.click()}>
               <Upload /> Upload QR DuitNow
             </Button>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2.5">
             <BankSelect
               label="Nama bank"
               value={effectiveBankName}
@@ -595,7 +664,7 @@ export function CreateBillForm() {
                 setBankName(bank);
                 savePayment({ bankName: bank });
               }}
-              className="flex-1"
+              className="w-full"
             />
             <Input
               aria-label="No. akaun"
@@ -606,7 +675,7 @@ export function CreateBillForm() {
                 savePayment({ bankAccountNo: e.target.value });
               }}
               placeholder="No. Akaun"
-              className="h-11 flex-1 self-end font-mono"
+              className="h-11 w-full font-mono"
             />
           </div>
           <Badge variant="secondary" className="w-fit">
@@ -622,13 +691,14 @@ export function CreateBillForm() {
 
         <Button
           type="button"
-          className="h-12 text-base font-semibold"
+          className="h-12 rounded-xl text-base font-semibold"
           disabled={submitting}
           onClick={() => void submit()}
         >
           {submitting ? "Mencipta…" : "Cipta Bil & Kongsi Link"}
         </Button>
-      </CardContent>
-    </Card>
+        </div>
+        )}
+    </div>
   );
 }

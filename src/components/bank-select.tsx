@@ -48,7 +48,9 @@ export function BankSelect({
     return out;
   }, [results]);
 
-  // Close on outside click / Escape; focus search when opened.
+  // Close on outside click / Escape; focus search when opened. Also resets
+  // filter + highlight on open — done in the trigger's click handler via
+  // toggleOpen so no setState runs inside an effect body.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -66,13 +68,16 @@ export function BankSelect({
     };
   }, [open]);
 
-  // Reset filter + highlight each time the popover opens.
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setActiveIdx(0);
-    }
-  }, [open]);
+  function toggleOpen() {
+    setOpen((v) => {
+      const next = !v;
+      if (next) {
+        setQuery("");
+        setActiveIdx(0);
+      }
+      return next;
+    });
+  }
 
   function commit(bank: MsiBank) {
     onChange(bank.name);
@@ -82,7 +87,7 @@ export function BankSelect({
   function onTriggerKey(e: React.KeyboardEvent) {
     if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
       e.preventDefault();
-      setOpen(true);
+      if (!open) toggleOpen();
     }
   }
 
@@ -114,10 +119,10 @@ export function BankSelect({
         aria-expanded={open}
         aria-controls={listId}
         aria-haspopup="listbox"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         onKeyDown={onTriggerKey}
         className={cn(
-          "flex h-11 w-full items-center justify-between gap-2 rounded-lg border px-3 text-sm transition-colors",
+          "flex h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 text-sm transition-colors",
           open ? "border-ring ring-3 ring-ring/50" : "border-input hover:bg-muted/50",
           !selected && "text-muted-foreground",
         )}
@@ -133,7 +138,7 @@ export function BankSelect({
           role="listbox"
           id={listId}
           aria-label={label}
-          className="absolute top-full left-0 z-50 mt-1 flex max-h-72 w-full flex-col overflow-hidden rounded-lg border bg-popover shadow-lg"
+          className="absolute top-full left-0 z-50 mt-1 flex max-h-72 w-full flex-col overflow-hidden rounded-xl border bg-popover shadow-lg"
         >
           <div className="flex items-center gap-2 border-b px-3 py-2">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -178,7 +183,7 @@ export function BankSelect({
                         onMouseEnter={() => setActiveIdx(idx)}
                         onClick={() => commit(bank)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm transition-colors",
+                          "flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm transition-colors",
                           isActive && "bg-muted",
                           isSelected && "font-semibold text-primary",
                         )}

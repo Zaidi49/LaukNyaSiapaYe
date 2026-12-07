@@ -1,48 +1,26 @@
-import { Camera, Hand, BadgeCheck } from "lucide-react";
 import { CreateBillForm } from "@/components/create-bill-form";
-import { DemoBillButton } from "@/components/demo-bill-button";
-
-const STEPS = [
-  { icon: Camera, title: "Snap Resit", desc: "AI baca item terus dari gambar" },
-  { icon: Hand, title: "Tanda Lauk", desc: "Setiap orang tap lauk dia sendiri" },
-  { icon: BadgeCheck, title: "Settle Duit", desc: "DuitNow QR, jumlah exact sen" },
-];
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 py-6">
-      <header className="flex flex-col gap-1.5 text-center">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Lauk<span className="text-primary">Siapa</span>
-        </h1>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Resit splitter tanpa daftar untuk geng bilik — tanda lauk sendiri, terus dapat DuitNow QR.
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-4 py-5">
+      <header className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            Lauk<span className="text-primary">Siapa</span>
+          </h1>
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            Tanpa Login
+          </span>
+        </div>
+        <p className="text-base font-bold leading-snug">Split resit kedai makan tanpa drama.</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Upload gambar resit, kawan tap lauk sendiri, terus settle DuitNow.
         </p>
       </header>
 
-      {/* 3-step hero: judges & first-timers understand the loop before scrolling. */}
-      <section aria-label="Cara LaukSiapa berfungsi" className="grid grid-cols-3 gap-2">
-        {STEPS.map(({ icon: Icon, title, desc }, i) => (
-          <div
-            key={title}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed bg-card px-2 py-3 text-center"
-          >
-            <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Icon className="size-5" aria-hidden="true" />
-            </div>
-            <p className="text-xs font-bold leading-tight">
-              {i + 1}. {title}
-            </p>
-            <p className="text-[11px] leading-tight text-muted-foreground">{desc}</p>
-          </div>
-        ))}
-      </section>
-
-      <DemoBillButton />
-
       <CreateBillForm />
 
-      <footer className="mt-auto border-t border-dashed pt-4 pb-2 text-center text-xs text-muted-foreground">
+      <footer className="mt-auto border-t pt-4 pb-2 text-center text-xs text-muted-foreground">
         <p className="font-medium text-foreground/80">LaukSiapa · Tanpa daftar, tanpa drama kutip duit.</p>
         <p className="mt-0.5">Dibina untuk geng bilik dengan ILMU Vision.</p>
       </footer>

@@ -12,15 +12,17 @@ export function useAnimatedNumber(target: number, durationMs = 300): number {
   useEffect(() => {
     const from = fromRef.current;
     if (from === target) return;
-    // Respect reduced-motion: jump straight to the value.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      fromRef.current = target;
-      setDisplay(target);
-      return;
-    }
+    // Respect reduced-motion: jump straight to the value. Still routed via
+    // rAF so no setState runs synchronously inside the effect body.
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = performance.now();
     cancelAnimationFrame(rafRef.current);
     const tick = (now: number) => {
+      if (reduced) {
+        fromRef.current = target;
+        setDisplay(target);
+        return;
+      }
       const t = Math.min(1, (now - start) / durationMs);
       const eased = 1 - Math.pow(1 - t, 3);
       const value = Math.round(from + (target - from) * eased);
