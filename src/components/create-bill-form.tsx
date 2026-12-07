@@ -46,7 +46,6 @@ export function CreateBillForm() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const receiptRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
 
   const [restaurantName, setRestaurantName] = useState("");
   const [hostName, setHostName] = useState("");
@@ -158,6 +157,7 @@ export function CreateBillForm() {
             ? `Jumpa ${totalFound} item — ${rejectedPhotos} gambar bukan resit, diabaikan. Semak harga sebelum cipta bil.`
             : `Jumpa ${totalFound} item — semak harga sebelum cipta bil.`,
         );
+        setFormOpen(true);
       } else if (rejectedPhotos > 0) {
         // Single/multi rejected photos — the per-photo scanError set above
         // already carries the server's explanation, keep it.
@@ -174,8 +174,6 @@ export function CreateBillForm() {
     } finally {
       setScanProgress("");
       setScanning(false);
-      // Scanned items or the manual-fallback path both need the form visible.
-      setFormOpen(true);
     }
   }
 
@@ -275,19 +273,6 @@ export function CreateBillForm() {
   return (
     <div className="flex flex-col gap-3">
         <input
-          ref={cameraRef}
-          type="file"
-          accept="image/*"
-          // capture: rear camera on mobile, file picker on desktop
-          capture="environment"
-          className="hidden"
-          onChange={(e) => {
-            const files = Array.from(e.target.files ?? []);
-            if (files.length > 0) void scanReceipts(files);
-            e.target.value = "";
-          }}
-        />
-        <input
           ref={receiptRef}
           type="file"
           accept="image/*"
@@ -309,33 +294,30 @@ export function CreateBillForm() {
           <p className="mt-0.5 text-xs text-muted-foreground">
             Sokong resit panjang (multi-gambar) · AI baca automatik
           </p>
-          <div className="mt-3.5 flex flex-col gap-2 sm:flex-row">
-            <Button
-              type="button"
-              className="h-12 flex-1 rounded-xl text-sm font-semibold"
-              disabled={scanning}
-              onClick={() => cameraRef.current?.click()}
+          <Button
+            type="button"
+            className="mt-3.5 h-12 w-full rounded-xl text-sm font-semibold"
+            disabled={scanning}
+            onClick={() => receiptRef.current?.click()}
+          >
+            {scanning ? (
+              <>
+                <Loader2 className="animate-spin" /> {scanProgress || "Membaca resit…"}
+              </>
+            ) : (
+              <>
+                <Camera /> Mula Scan Resit
+              </>
+            )}
+          </Button>
+          {scanError && (
+            <p
+              role="alert"
+              className="mt-3 rounded-xl bg-alert/10 px-3 py-2.5 text-left text-xs font-medium leading-relaxed text-alert"
             >
-              {scanning ? (
-                <>
-                  <Loader2 className="animate-spin" /> {scanProgress || "Membaca resit…"}
-                </>
-              ) : (
-                <>
-                  <Camera /> Ambil Gambar
-                </>
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 flex-1 rounded-xl text-sm font-semibold"
-              disabled={scanning}
-              onClick={() => receiptRef.current?.click()}
-            >
-              <Upload /> Pilih Dari Galeri
-            </Button>
-          </div>
+              {scanError}
+            </p>
+          )}
         </div>
 
         <DemoBillButton />
@@ -376,11 +358,6 @@ export function CreateBillForm() {
           <Badge variant="outline" className="w-fit border-settled/40 text-settled">
             {scanInfo}
           </Badge>
-        )}
-        {scanError && (
-          <p role="alert" className="rounded-lg bg-alert/10 px-3 py-2 text-sm text-alert">
-            {scanError}
-          </p>
         )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor="restaurant-name" className="text-sm font-medium">
