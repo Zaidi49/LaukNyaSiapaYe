@@ -13,15 +13,15 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LaukSiapa — Split Resit Mudah",
+  title: "LaukSiapa — Split Restaurant Bills Easily",
   description:
-    "Resit splitter tanpa daftar untuk semua — snap resit, tanda lauk, kongsi terus.",
+    "Zero-login receipt splitter for everyone — snap the receipt, tap your dishes, settle via DuitNow.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="ms"
+      lang="en"
       className={`${jakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">

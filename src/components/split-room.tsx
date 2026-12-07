@@ -13,7 +13,9 @@ import { useAnimatedNumber } from "@/lib/use-animated-number";
 import type { OverpaidAlert } from "@/lib/api";
 import type { Bill, BillCalculation, BillClaim, BillItem, BillParticipant } from "@/lib/types";
 import { EditBillSheet } from "@/components/edit-bill-sheet";
+import { LangToggle } from "@/components/lang-toggle";
 import { PaySheet } from "@/components/pay-sheet";
+import { useLang } from "@/lib/i18n";
 import { useLocalStorage, writeLocalStorage } from "@/lib/use-local-storage";
 
 interface SplitRoomProps {
@@ -32,6 +34,7 @@ type ApiPayload = SplitRoomProps & {
 const ME_KEY = (billId: string) => `lauksiapa_me_${billId}`;
 
 export function SplitRoom(props: SplitRoomProps) {
+  const { t } = useLang();
   const [state, setState] = useState(props);
   const { bill, items, participants, claims, calc } = state;
   const [nameInput, setNameInput] = useState("");
@@ -205,12 +208,12 @@ export function SplitRoom(props: SplitRoomProps) {
         broadcastUpdate();
       } else if (!res.ok) {
         setState(recompute(prev));
-        setMutationError("Tak dapat simpan tuntutan — cuba lagi.");
+        setMutationError(t.room.errSaveClaim);
       }
     } catch {
       if (mutationSeqRef.current === seq) {
         setState(recompute(prev));
-        setMutationError("Tak dapat simpan tuntutan — cuba lagi.");
+        setMutationError(t.room.errSaveClaim);
       }
     } finally {
       inFlightRef.current -= 1;
@@ -235,10 +238,10 @@ export function SplitRoom(props: SplitRoomProps) {
         broadcastUpdate();
         return true;
       }
-      if (!res.ok) setMutationError("Tak dapat simpan edit — cuba lagi.");
+      if (!res.ok) setMutationError(t.room.errSaveEdit);
       return false;
     } catch {
-      setMutationError("Tak dapat simpan edit — cuba lagi.");
+      setMutationError(t.room.errSaveEdit);
       return false;
     } finally {
       inFlightRef.current -= 1;
@@ -266,10 +269,10 @@ export function SplitRoom(props: SplitRoomProps) {
         }
       } else if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        setMutationError(data?.error ?? "Tak dapat buang ahli.");
+        setMutationError(data?.error ?? t.room.errRemoveMember);
       }
     } catch {
-      setMutationError("Tak dapat buang ahli — cuba lagi.");
+      setMutationError(t.room.errRemoveMemberRetry);
     } finally {
       inFlightRef.current -= 1;
     }
@@ -354,7 +357,7 @@ export function SplitRoom(props: SplitRoomProps) {
   // whenever the user re-opens a shared WhatsApp link.
   function copyRoomLink() {
     const url = window.location.href;
-    const text = `LaukSiapa: ${bill.restaurantName} — tanda lauk kau sini ${url}`;
+    const text = t.room.shareText(bill.restaurantName, url);
     void navigator.clipboard
       ?.writeText(text)
       .then(() => {
@@ -362,7 +365,7 @@ export function SplitRoom(props: SplitRoomProps) {
         setTimeout(() => setCopied(false), 2000);
       })
       .catch(() => {
-        window.prompt("Salin link bil ni:", url);
+        window.prompt(t.room.copyPrompt, url);
       });
   }
 
@@ -370,7 +373,7 @@ export function SplitRoom(props: SplitRoomProps) {
     const pCalc = calc.participants.find((p) => p.participantId === participant.id);
     const total = pCalc ? formatRM(pCalc.totalSen) : "RM 0.00";
     const url = window.location.href;
-    const text = `Eh ${participant.name}, resit ${bill.restaurantName} dah split. Kau punya ${total}. Boleh check & settle sini: ${url}`;
+    const text = t.room.waCollectText(participant.name, bill.restaurantName, total, url);
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   }
 
@@ -423,7 +426,7 @@ export function SplitRoom(props: SplitRoomProps) {
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Balik ke halaman utama"
+              aria-label={t.room.backAria}
               className="-ml-2 size-11 shrink-0"
               render={<Link href="/" />}
             >
@@ -434,11 +437,12 @@ export function SplitRoom(props: SplitRoomProps) {
             </h1>
           </div>
           <div className="flex shrink-0 gap-1.5">
+            <LangToggle compact />
             {isHost && hasHostToken && (
               <Button
                 variant="outline"
                 size="icon"
-                aria-label="Edit resit"
+                aria-label={t.room.editAria}
                 className="size-11"
                 onClick={() => setEditOpen(true)}
               >
@@ -453,20 +457,20 @@ export function SplitRoom(props: SplitRoomProps) {
               )}
               onClick={copyRoomLink}
             >
-              {copied ? <Check className="size-4" /> : <Copy />} {copied ? "Link Disalin!" : "Kongsi"}
+              {copied ? <Check className="size-4" /> : <Copy />} {copied ? t.room.copied : t.room.share}
             </Button>
           </div>
         </div>
         <div className="mt-2 flex items-baseline justify-between text-xs">
           <span className={cn("text-muted-foreground", allClaimed && "font-semibold text-settled")}>
-            {allClaimed ? "Semua dah dituntut 🎉" : "Dituntut"}
+            {allClaimed ? t.room.allClaimed : t.room.claimed}
           </span>
           <span className="font-mono font-semibold tabular-nums">
             {formatRM(calc.claimedGrandTotalSen)} / {formatRM(calc.grandTotalSen)} ({progressPct}%)
           </span>
         </div>
         <div className={cn("mt-1.5", allClaimed && "animate-settle-glow rounded-full")}>
-          <Progress value={progressPct} aria-label="Progress tuntutan bil" />
+          <Progress value={progressPct} aria-label={t.room.progressAria} />
         </div>
 
         {/* Horizontal avatar identity strip */}
@@ -475,14 +479,13 @@ export function SplitRoom(props: SplitRoomProps) {
             role="status"
             className="mt-2 rounded-lg bg-alert/10 px-3 py-2 text-xs font-medium text-alert"
           >
-            Pilih nama kau atau taip nama baru dulu sebelum tanda lauk.
+            {t.room.pickNamePrompt}
           </p>
         )}
         {duplicateNameMatch && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs text-alert">
             <span>
-              Nama &apos;{duplicateNameMatch.name}&apos; dah ada dalam bil ni. Kalau kau{" "}
-              {duplicateNameMatch.name}, tekan &apos;Ya, Itu Saya&apos; — atau taip nama lain.
+              {t.room.duplicateName(duplicateNameMatch.name)}
             </span>
             <span className="flex gap-1.5">
               <Button
@@ -506,7 +509,7 @@ export function SplitRoom(props: SplitRoomProps) {
                   writeLocalStorage(ME_KEY(bill.id), match.id);
                 }}
               >
-                Ya, Itu Saya
+                {t.room.yesThatsMe}
               </Button>
               <Button
                 type="button"
@@ -518,7 +521,7 @@ export function SplitRoom(props: SplitRoomProps) {
                   nameInputRef.current?.focus();
                 }}
               >
-                Tukar Nama
+                {t.room.changeName}
               </Button>
             </span>
           </div>
@@ -526,7 +529,7 @@ export function SplitRoom(props: SplitRoomProps) {
         {confirmHostPill && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs text-alert">
             <span>
-              Ini Host bil ({bill.hostName}). Pasti kau {bill.hostName}?
+              {t.room.confirmHost(bill.hostName)}
             </span>
             <span className="flex gap-1.5">
               <Button
@@ -545,7 +548,7 @@ export function SplitRoom(props: SplitRoomProps) {
                   }
                 }}
               >
-                Ya, Saya Host
+                {t.room.yesImHost}
               </Button>
               <Button
                 type="button"
@@ -554,7 +557,7 @@ export function SplitRoom(props: SplitRoomProps) {
                 className="h-9"
                 onClick={() => setConfirmHostPill(false)}
               >
-                Batal
+                {t.room.cancel}
               </Button>
             </span>
           </div>
@@ -604,14 +607,14 @@ export function SplitRoom(props: SplitRoomProps) {
             onClick={() => setShowJoinInput((v) => !v)}
             className="h-10 shrink-0 rounded-full border border-dashed px-3 text-xs font-semibold text-muted-foreground hover:bg-muted"
           >
-            + Nama
+            {t.room.addNameBtn}
           </button>
         </div>
         {(showJoinInput || (pickNamePrompt && !me) || (participants.length <= 1 && !me)) && (
           <div className="mt-2 flex gap-2">
             <Input
               ref={nameInputRef}
-              aria-label="Nama kau"
+              aria-label={t.room.nameInputAria}
               value={nameInput}
               onChange={(e) => {
                 setNameInput(e.target.value);
@@ -620,11 +623,11 @@ export function SplitRoom(props: SplitRoomProps) {
               onKeyDown={(e) => {
                 if (e.key === "Enter") void join();
               }}
-              placeholder="Nama kau?"
+              placeholder={t.room.nameInputPlaceholder}
               className="h-11 flex-1"
             />
             <Button className="h-11" disabled={joining} onClick={() => void join()}>
-              {joining ? "Masuk…" : "Masuk"}
+              {joining ? t.room.joining : t.room.join}
             </Button>
           </div>
         )}
@@ -642,7 +645,7 @@ export function SplitRoom(props: SplitRoomProps) {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Senarai Lauk ({items.length})
+            {t.room.tabItems(items.length)}
           </button>
           <button
             type="button"
@@ -655,9 +658,9 @@ export function SplitRoom(props: SplitRoomProps) {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            Status Bayar ({participants.length})
+            {t.room.tabStatus(participants.length)}
             {unpaidActiveCount > 0 && (
-              <span className="size-1.5 rounded-full bg-alert" aria-label={`${unpaidActiveCount} belum bayar`} />
+              <span className="size-1.5 rounded-full bg-alert" aria-label={t.room.unpaidAria(unpaidActiveCount)} />
             )}
           </button>
         </div>
@@ -669,7 +672,7 @@ export function SplitRoom(props: SplitRoomProps) {
         )}
         {resetNotice && meId && (
           <p role="status" className="mt-2 rounded-lg bg-alert/10 px-3 py-2 text-xs leading-relaxed text-alert">
-            Jumlah kau naik! Status bayaran ditukar ke Belum Bayar — sila semak baki baru.
+            {t.room.totalIncreasedNotice}
           </p>
         )}
         {refundDone && (
@@ -684,24 +687,23 @@ export function SplitRoom(props: SplitRoomProps) {
             className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs leading-relaxed text-alert"
           >
             <span>
-              Lebih bayar! <span className="font-semibold">{a.name}</span> perlu refund{" "}
-              {formatRM(a.refundSen)} (total turun ke {formatRM(a.newTotalSen)}).
+              {t.room.overpaidNotice(a.name, formatRM(a.refundSen), formatRM(a.newTotalSen))}
             </span>
             <span className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 className="rounded bg-alert/20 px-2 py-1 font-semibold hover:bg-alert/30"
                 onClick={() => {
-                  setRefundDone(`Refund kepada ${a.name} ditanda selesai ✓`);
+                  setRefundDone(t.room.refundDone(a.name));
                   dismissOverpaid(pid);
                   setTimeout(() => setRefundDone(""), 4000);
                 }}
               >
-                Dah Refund ✓
+                {t.room.refundedBtn}
               </button>
               <button
                 type="button"
-                aria-label="Buang notis lebih bayar"
+                aria-label={t.room.dismissOverpaidAria}
                 className="rounded px-1 font-semibold hover:bg-alert/20"
                 onClick={() => dismissOverpaid(pid)}
               >
@@ -718,9 +720,9 @@ export function SplitRoom(props: SplitRoomProps) {
               onClick={() => setUnclaimedOpen((v) => !v)}
               className="flex min-h-11 w-full items-center justify-between rounded-lg bg-alert/10 px-3 py-2 text-xs font-semibold text-alert"
             >
-              <span>Belum Ada Tuan: {unclaimedList.length} item</span>
+              <span>{t.room.unclaimedTitle(unclaimedList.length)}</span>
               <span className="flex items-center gap-0.5">
-                {unclaimedOpen ? "Tutup" : "Lihat"}{" "}
+                {unclaimedOpen ? t.room.close : t.room.view}{" "}
                 {unclaimedOpen ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
               </span>
             </button>
@@ -739,7 +741,7 @@ export function SplitRoom(props: SplitRoomProps) {
       <div className="flex flex-col gap-3 pt-3 pb-36">
 
         {activeTab === "lauk" ? (
-        <section aria-label="Senarai lauk" className="flex flex-col gap-2.5">
+        <section aria-label={t.room.itemsSectionAria} className="flex flex-col gap-2.5">
           {items.map((item) => {
             const status = calc.items.find((s) => s.itemId === item.id);
             const myClaim = meId ? claimFor(item.id, meId) : undefined;
@@ -768,14 +770,14 @@ export function SplitRoom(props: SplitRoomProps) {
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground font-mono tabular-nums">
                         {formatRM(item.totalPriceSen)} ·{" "}
-                        <span className="font-sans">{status?.claimedQty ?? 0}/{item.qty} dituntut</span>
+                        <span className="font-sans">{t.room.claimedCount(status?.claimedQty ?? 0, item.qty)}</span>
                       </p>
                     </div>
                     <div className="shrink-0">
                       <div className="inline-flex items-center rounded-xl border bg-background">
                         <button
                           type="button"
-                          aria-label="Kurang tuntutan"
+                          aria-label={t.room.decClaimAria}
                           disabled={!meId || (myClaim?.qtyClaimed ?? 0) <= 0}
                           onClick={() =>
                             void post(
@@ -797,7 +799,7 @@ export function SplitRoom(props: SplitRoomProps) {
                         </span>
                         <button
                           type="button"
-                          aria-label="Tambah tuntutan"
+                          aria-label={t.room.incClaimAria}
                           disabled={
                             !!meId && (myClaim?.qtyClaimed ?? 0) >= (status?.remainingQty ?? 0) + (myClaim?.qtyClaimed ?? 0)
                           }
@@ -855,7 +857,7 @@ export function SplitRoom(props: SplitRoomProps) {
                         !meId && "opacity-75",
                       )}
                     >
-                      Jadikan Kongsi
+                      {t.room.makeShared}
                     </button>
                   </div>
                 </div>
@@ -912,15 +914,15 @@ export function SplitRoom(props: SplitRoomProps) {
                       <p className="truncate text-sm font-semibold">
                         {item.name}
                         <Badge variant="outline" className="ml-1.5 border-alert/40 text-alert">
-                          Kongsi
+                          {t.room.sharedBadge}
                         </Badge>
                       </p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         {claimerNames.length === 0 ? (
-                          "Tap baris ni untuk tanda"
+                          t.room.tapToClaim
                         ) : (
                           <>
-                            <span className="font-medium text-alert">Kongsi semua {item.qty} unit</span>
+                            <span className="font-medium text-alert">{t.room.sharedAllUnits(item.qty)}</span>
                             {claimerNames.map((n) => (
                               <Badge
                                 key={n}
@@ -960,7 +962,7 @@ export function SplitRoom(props: SplitRoomProps) {
                         !meId && "opacity-75",
                       )}
                     >
-                      Batal Kongsi
+                      {t.room.unshare}
                     </button>
                   </div>
                 </div>
@@ -1008,12 +1010,12 @@ export function SplitRoom(props: SplitRoomProps) {
                     <p className="truncate text-sm font-semibold">{item.name}</p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                       {claimerNames.length === 0 ? (
-                        "Tap baris ni untuk tanda"
+                        t.room.tapToClaim
                       ) : (
                         <>
                           {claimerNames.length >= 2 && perPersonSen !== null && (
                             <span className="font-medium text-alert">
-                              Kongsi · {formatRM(perPersonSen)}/org
+                              {t.room.sharedPerPerson(formatRM(perPersonSen))}
                             </span>
                           )}
                           {claimerNames.map((n) => (
@@ -1037,20 +1039,20 @@ export function SplitRoom(props: SplitRoomProps) {
           })}
         </section>
         ) : (
-        <section aria-label="Status bayar" className="flex flex-col gap-2.5">
+        <section aria-label={t.room.statusSectionAria} className="flex flex-col gap-2.5">
           <div className="rounded-2xl border bg-card divide-y divide-border overflow-hidden">
             {calc.participants.map((p) => {
               const isHostRow =
                 p.name.trim().toLowerCase() === bill.hostName.trim().toLowerCase();
               const statusBadge = isHostRow
                 ? p.totalSen === 0
-                  ? { label: "Host · Tiada Lauk", cls: "border-border text-muted-foreground" }
-                  : { label: "Host · Dah Bayar ✅", cls: "border-settled/40 text-settled" }
+                  ? { label: t.room.hostNoItems, cls: "border-border text-muted-foreground" }
+                  : { label: t.room.hostPaid, cls: "border-settled/40 text-settled" }
                 : p.isPaid
-                  ? { label: "Dah Bayar ✅", cls: "border-settled/40 text-settled" }
+                  ? { label: t.room.paidBadge, cls: "border-settled/40 text-settled" }
                   : p.totalSen === 0
-                    ? { label: "Belum Tuntut", cls: "border-border text-muted-foreground" }
-                    : { label: "Belum Bayar", cls: "border-alert/40 text-alert" };
+                    ? { label: t.room.unclaimedBadge, cls: "border-border text-muted-foreground" }
+                    : { label: t.room.unpaidBadge, cls: "border-alert/40 text-alert" };
               const hasActions =
                 (isHost && !p.isPaid && p.totalSen > 0) ||
                 (isHost && hasHostToken && !isHostRow && !p.isPaid && p.totalSen === 0) ||
@@ -1082,7 +1084,7 @@ export function SplitRoom(props: SplitRoomProps) {
                           className="h-11"
                           onClick={() => whatsAppCollect(participants.find((x) => x.id === p.participantId)!)}
                         >
-                          <Share2 className="size-3.5" /> Kutip via WhatsApp
+                          <Share2 className="size-3.5" /> {t.room.collectWhatsApp}
                         </Button>
                       )}
                       {isHost &&
@@ -1094,28 +1096,28 @@ export function SplitRoom(props: SplitRoomProps) {
                             variant="outline"
                             size="sm"
                             className="h-11 px-2.5"
-                            aria-label={`Buang ${p.name}`}
+                            aria-label={t.room.removeAria(p.name)}
                             onClick={() => void removeParticipant(p.participantId)}
                           >
-                            <X className="size-3.5" /> Buang
+                            <X className="size-3.5" /> {t.room.removeBtn}
                           </Button>
                         )}
                       {overpaidAlerts[p.participantId] && (
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="inline-flex h-7 items-center rounded-lg border border-alert/40 bg-alert/10 px-2 text-xs font-semibold text-alert">
-                            Lebih bayar {formatRM(overpaidAlerts[p.participantId].refundSen)} · Refund
+                            {t.room.overpaidPill(formatRM(overpaidAlerts[p.participantId].refundSen))}
                           </span>
                           <button
                             type="button"
                             className="inline-flex h-7 items-center rounded-lg border border-alert/40 bg-alert/10 px-2 text-xs font-semibold text-alert transition-colors hover:bg-alert/20"
                             onClick={() => {
                               const name = overpaidAlerts[p.participantId].name;
-                              setRefundDone(`Refund kepada ${name} ditanda selesai ✓`);
+                              setRefundDone(t.room.refundDone(name));
                               dismissOverpaid(p.participantId);
                               setTimeout(() => setRefundDone(""), 4000);
                             }}
                           >
-                            Dah Refund ✓
+                            {t.room.refundedBtn}
                           </button>
                         </div>
                       )}
@@ -1135,21 +1137,21 @@ export function SplitRoom(props: SplitRoomProps) {
           {!me ? (
             <>
               <div className="flex flex-col">
-                <span className="text-xs text-muted-foreground">Belum pilih nama</span>
-                <span className="text-sm font-semibold">Pilih nama kau dulu</span>
+                <span className="text-xs text-muted-foreground">{t.room.noNameSelected}</span>
+                <span className="text-sm font-semibold">{t.room.pickYourName}</span>
               </div>
               <Button
                 className="h-12 px-5 text-sm font-semibold"
                 onClick={() => requireIdentity()}
               >
-                Pilih Nama ↑
+                {t.room.pickNameBtn}
               </Button>
             </>
           ) : (
             <>
               <div className="flex flex-col">
                 <span className="text-xs text-muted-foreground">
-                  {isHost ? "Bahagian Kau (Host)" : "Total Kau"}
+                  {isHost ? t.room.hostShareLabel : t.room.yourTotalLabel}
                 </span>
                 <span
                   key={myAnimatedTotalSen}
@@ -1163,14 +1165,14 @@ export function SplitRoom(props: SplitRoomProps) {
               </div>
               {!isHost && (myCalc?.totalSen ?? 0) === 0 && !me.isPaid ? (
                 <Button variant="secondary" className="h-12 px-5 text-sm font-semibold" disabled>
-                  Tanda Lauk Dulu
+                  {t.room.tapDishesFirst}
                 </Button>
               ) : (
                 <Button
                   className="h-12 px-6 text-base font-semibold"
                   onClick={() => setPayOpen(true)}
                 >
-                  {isHost ? "Ringkasan Host →" : "Bayar Sekarang →"}
+                  {isHost ? t.room.hostSummaryBtn : t.room.payNowBtn}
                 </Button>
               )}
             </>

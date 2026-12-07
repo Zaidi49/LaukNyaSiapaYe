@@ -4,10 +4,12 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLang } from "@/lib/i18n";
 import { writeLocalStorage } from "@/lib/use-local-storage";
 
 export function DemoBillButton() {
   const router = useRouter();
+  const { t } = useLang();
   const [fetching, setFetching] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -50,10 +52,10 @@ export function DemoBillButton() {
     >
       {fetching || isPending ? (
         <>
-          <Loader2 className="animate-spin" /> Mencipta resit contoh…
+          <Loader2 className="animate-spin" /> {t.demo.creating}
         </>
       ) : (
-        "🍛 Cuba Resit Mamak Contoh (Demo 10 Saat)"
+        t.demo.label
       )}
     </Button>
   );

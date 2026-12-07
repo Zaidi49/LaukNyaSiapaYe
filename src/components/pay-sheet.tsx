@@ -13,6 +13,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatRM } from "@/lib/calc";
+import { useLang } from "@/lib/i18n";
 import type { OverpaidAlert } from "@/lib/api";
 import type { Bill, BillItem, ParticipantBreakdown } from "@/lib/types";
 
@@ -41,6 +42,7 @@ export function PaySheet({
   onOpenChange,
   onPaid,
 }: PaySheetProps) {
+  const { t } = useLang();
   const [copiedWhat, setCopiedWhat] = useState("");
 
   function copy(text: string, what: string) {
@@ -50,7 +52,7 @@ export function PaySheet({
         setCopiedWhat(what);
         setTimeout(() => setCopiedWhat(""), 2000);
       })
-      .catch(() => window.prompt(`Salin ${what}:`, text));
+      .catch(() => window.prompt(t.pay.copyPrompt(what), text));
   }
 
   if (!myBreakdown) return null;
@@ -71,11 +73,9 @@ export function PaySheet({
         className="mx-auto flex max-h-[88dvh] max-w-md flex-col gap-0 overflow-hidden p-0"
       >
         <SheetHeader className="shrink-0 border-b border-dashed px-4 py-3.5 pr-14">
-          <SheetTitle>{isHost ? "Ringkasan Host" : "Bayar & Settle"}</SheetTitle>
+          <SheetTitle>{isHost ? t.pay.hostTitle : t.pay.guestTitle}</SheetTitle>
           <SheetDescription>
-            {isHost
-              ? "Kau Host bil ni — dah bayar kedai"
-              : `Teruskan bayaran ke host: ${bill.hostName}`}
+            {isHost ? t.pay.hostDesc : t.pay.guestDesc(bill.hostName)}
           </SheetDescription>
         </SheetHeader>
 
@@ -84,26 +84,26 @@ export function PaySheet({
             {/* Host collection status */}
             {isHost && (
               <section
-                aria-label="Status kutipan"
+                aria-label={t.pay.collectionAria}
                 className="flex flex-col gap-1.5 rounded-lg border border-dashed p-3 text-sm"
               >
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Sudah bayar</span>
+                  <span className="text-muted-foreground">{t.pay.paidLabel}</span>
                   <span className="font-mono font-semibold tabular-nums">
                     {activeBreakdowns.length > 0
-                      ? `${paidCount}/${activeBreakdowns.length} ahli`
-                      : "Belum ada tuntutan"}
+                      ? t.pay.paidProgress(paidCount, activeBreakdowns.length)
+                      : t.pay.noClaimsYet}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Baki belum dikutip</span>
+                  <span className="text-muted-foreground">{t.pay.uncollectedLabel}</span>
                   <span className="font-mono font-semibold tabular-nums text-alert">
                     {formatRM(unpaidTotalSen)}
                   </span>
                 </div>
                 {typeof hostOutstandingSen === "number" && (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Kutipan bersih (excl. bahagian kau)</span>
+                    <span className="text-muted-foreground">{t.pay.netCollectionLabel}</span>
                     <span className="font-mono font-semibold tabular-nums">
                       {formatRM(hostOutstandingSen)}
                     </span>
@@ -111,7 +111,7 @@ export function PaySheet({
                 )}
                 {overpaidAlerts.length > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Perlu refund</span>
+                    <span className="text-muted-foreground">{t.pay.refundNeededLabel}</span>
                     <span className="font-mono font-semibold tabular-nums text-alert">
                       {overpaidAlerts.map((a) => `${a.name} ${formatRM(a.refundSen)}`).join(" · ")}
                     </span>
@@ -122,11 +122,11 @@ export function PaySheet({
 
             {/* Itemized mini receipt */}
             <section
-              aria-label="Pecahan bil kau"
+              aria-label={t.pay.breakdownAria}
               className="flex flex-col gap-1.5 rounded-lg border border-dashed p-3 text-sm"
             >
               <p className="text-xs font-semibold text-muted-foreground">
-                {isHost ? "Bahagian Kau" : bill.restaurantName}
+                {isHost ? t.pay.yourShare : bill.restaurantName}
               </p>
               <Separator className="border-dashed" />
               {claimedItems.map((item) => (
@@ -138,16 +138,16 @@ export function PaySheet({
                 </div>
               ))}
               {claimedItems.length === 0 && (
-                <p className="text-sm text-muted-foreground">Kau belum tanda lauk lagi.</p>
+                <p className="text-sm text-muted-foreground">{t.pay.noItemsClaimed}</p>
               )}
               <Separator className="border-dashed" />
               <div className="flex justify-between text-muted-foreground">
-                <span>Lauk subtotal</span>
+                <span>{t.pay.itemsSubtotal}</span>
                 <span className="font-mono tabular-nums">{formatRM(myBreakdown.subtotalSen)}</span>
               </div>
               {bill.serviceChargeBps > 0 && (
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Service Charge ({bill.serviceChargeBps / 100}%)</span>
+                  <span>{t.pay.serviceCharge(bill.serviceChargeBps / 100)}</span>
                   <span className="font-mono tabular-nums">
                     {formatRM(myBreakdown.serviceChargeSen)}
                   </span>
@@ -155,13 +155,13 @@ export function PaySheet({
               )}
               {bill.sstBps > 0 && (
                 <div className="flex justify-between text-muted-foreground">
-                  <span>SST ({bill.sstBps / 100}%)</span>
+                  <span>{t.pay.sst(bill.sstBps / 100)}</span>
                   <span className="font-mono tabular-nums">{formatRM(myBreakdown.sstSen)}</span>
                 </div>
               )}
               {myBreakdown.roundingSen !== 0 && (
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Rounding</span>
+                  <span>{t.pay.rounding}</span>
                   <span className="font-mono tabular-nums">
                     {myBreakdown.roundingSen > 0 ? "+" : ""}
                     {formatRM(myBreakdown.roundingSen).replace("RM ", "")}
@@ -170,7 +170,7 @@ export function PaySheet({
               )}
               <Separator className="border-dashed" />
               <div className="flex justify-between text-base font-bold">
-                <span>{isHost ? "Bahagian Kau" : "Jumlah Kau"}</span>
+                <span>{isHost ? t.pay.yourShare : t.pay.yourTotal}</span>
                 <span className="font-mono tabular-nums">{formatRM(myBreakdown.totalSen)}</span>
               </div>
             </section>
@@ -179,13 +179,13 @@ export function PaySheet({
             {bill.duitnowQrDataUrl && (
               <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- data URL, no optimizer needed */}
-                <img src={bill.duitnowQrDataUrl} alt="DuitNow QR host" className="size-40" />
+                <img src={bill.duitnowQrDataUrl} alt={t.pay.qrAlt} className="size-40" />
                 <a
                   href={bill.duitnowQrDataUrl}
                   download="lauksiapa-duitnow-qr.jpg"
                   className="inline-flex h-11 items-center gap-1.5 rounded-lg border px-4 text-sm font-medium hover:bg-muted"
                 >
-                  <Download className="size-4" /> Simpan QR
+                  <Download className="size-4" /> {t.pay.saveQr}
                 </a>
               </div>
             )}
@@ -204,14 +204,14 @@ export function PaySheet({
                       <button
                         type="button"
                         className="inline-flex h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium hover:bg-muted"
-                        onClick={() => copy(bill.bankAccountNo, "no. akaun")}
+                        onClick={() => copy(bill.bankAccountNo, t.pay.whatAccount)}
                       >
-                        {copiedWhat === "no. akaun" ? (
+                        {copiedWhat === t.pay.whatAccount ? (
                           <Check className="size-4" />
                         ) : (
                           <Copy className="size-4" />
                         )}
-                        Salin No. Akaun
+                        {t.pay.copyAccount}
                       </button>
                     </div>
                   </div>
@@ -219,9 +219,9 @@ export function PaySheet({
                 <Button
                   variant="outline"
                   className="h-11"
-                  onClick={() => copy((myBreakdown.totalSen / 100).toFixed(2), "jumlah")}
+                  onClick={() => copy((myBreakdown.totalSen / 100).toFixed(2), t.pay.whatAmount)}
                 >
-                  {copiedWhat === "jumlah" ? <Check /> : <Copy />} Salin Jumlah
+                  {copiedWhat === t.pay.whatAmount ? <Check /> : <Copy />} {t.pay.copyAmount}
                 </Button>
                 <Button
                   variant="outline"
@@ -229,21 +229,21 @@ export function PaySheet({
                   onClick={() =>
                     window.open(
                       `https://wa.me/?text=${encodeURIComponent(
-                        `Resit ${bill.restaurantName} dah split! Tanda lauk kau sini: ${window.location.href}`,
+                        t.pay.waShareText(bill.restaurantName, window.location.href),
                       )}`,
                       "_blank",
                       "noopener",
                     )
                   }
                 >
-                  <Share2 /> Kongsi Link ke WhatsApp
+                  <Share2 /> {t.pay.shareWhatsApp}
                 </Button>
                 <Badge variant="secondary" className="mx-auto w-fit">
                   {bill.duitnowQrDataUrl
-                    ? "Scan DuitNow QR & bayar exact amount"
+                    ? t.pay.hintQr
                     : bill.bankAccountNo
-                      ? "Transfer ke no. akaun di atas & bayar exact amount"
-                      : `Bayar terus kepada ${bill.hostName} & tekan Saya Dah Bayar`}
+                      ? t.pay.hintBank
+                      : t.pay.hintCash(bill.hostName)}
                 </Badge>
               </>
             )}
@@ -276,11 +276,11 @@ export function PaySheet({
                 ) : (
                   <Check />
                 )}
-                {myBreakdown.isPaid ? "Dah Bayar (tap untuk buang)" : "Saya Dah Bayar"}
+                {myBreakdown.isPaid ? t.pay.paidUndo : t.pay.markPaid}
               </Button>
               {!myBreakdown.isPaid && myBreakdown.totalSen <= 0 && (
                 <p role="note" className="text-center text-xs text-muted-foreground">
-                  Tanda lauk kau dulu sebelum tanda Dah Bayar.
+                  {t.pay.markPaidHint}
                 </p>
               )}
             </>
@@ -290,14 +290,14 @@ export function PaySheet({
               onClick={() =>
                 window.open(
                   `https://wa.me/?text=${encodeURIComponent(
-                    `Resit ${bill.restaurantName} dah split! Tanda lauk kau sini: ${window.location.href}`,
+                    t.pay.waShareText(bill.restaurantName, window.location.href),
                   )}`,
                   "_blank",
                   "noopener",
                 )
               }
             >
-              <Share2 /> Kongsi Link ke WhatsApp
+              <Share2 /> {t.pay.shareWhatsApp}
             </Button>
           )}
         </div>

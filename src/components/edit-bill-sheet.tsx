@@ -16,6 +16,7 @@ import {
   validatePriceInput,
 } from "@/lib/parse-sen";
 import { writeLocalStorage } from "@/lib/use-local-storage";
+import { useLang } from "@/lib/i18n";
 import type { Bill, BillClaim, BillItem, BillParticipant } from "@/lib/types";
 
 interface EditDraftItem extends Partial<BillItem> {
@@ -83,6 +84,7 @@ function EditBillSheetInner({
   onOpenChange,
   onSave,
 }: Omit<EditBillSheetProps, "open">) {
+  const { lang, t } = useLang();
   // Rendered only when open=true; closing unmounts this tree entirely.
   const open = true;
   const qrFileRef = useRef<HTMLInputElement>(null);
@@ -134,7 +136,7 @@ function EditBillSheetInner({
       const dataUrl = await compressQrImage(file);
       setQrDataUrl(dataUrl);
     } catch {
-      setError("Gambar QR tak boleh diproses, cuba gambar lain.");
+      setError(t.edit.qrInvalid);
     }
   }
 
@@ -172,11 +174,11 @@ function EditBillSheetInner({
       .map((it) => validatePriceInput(it.rm).error)
       .find((e) => e !== null);
     if (firstPriceError) {
-      setError(priceErrorMessage(firstPriceError) ?? "Harga tak sah.");
+      setError(priceErrorMessage(firstPriceError, lang) ?? t.edit.invalidPriceFallback);
       return;
     }
     if (draftItems.some(rowIsInvalid) || payloadItems.length === 0) {
-      setError("Harga setiap lauk/air mesti lebih daripada RM 0.00 (dan ada nama).");
+      setError(t.edit.errItemMin);
       return;
     }
     setError("");
@@ -220,8 +222,8 @@ function EditBillSheetInner({
         className="mx-auto flex max-h-[88dvh] max-w-md flex-col gap-0 overflow-hidden p-0"
       >
         <SheetHeader className="shrink-0 border-b border-dashed px-4 py-3.5 pr-14">
-          <SheetTitle>Edit Resit</SheetTitle>
-          <SheetDescription>Fix typo, harga atau qty lauk yang tertinggal.</SheetDescription>
+          <SheetTitle>{t.edit.title}</SheetTitle>
+          <SheetDescription>{t.edit.description}</SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto px-4 pt-4 pb-4">
@@ -233,7 +235,7 @@ function EditBillSheetInner({
           )}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="edit-restaurant" className="text-sm font-medium">
-              Nama Kedai
+              {t.edit.restaurantLabel}
             </label>
             <Input
               id="edit-restaurant"
@@ -244,9 +246,9 @@ function EditBillSheetInner({
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">Caj Kedai</span>
+            <span className="text-sm font-medium">{t.edit.chargesLabel}</span>
             <div className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-xs text-muted-foreground">Service Charge</span>
+              <span className="w-24 shrink-0 text-xs text-muted-foreground">{t.edit.serviceCharge}</span>
               {[0, 1000].map((bps) => (
                 <button
                   key={bps}
@@ -265,7 +267,7 @@ function EditBillSheetInner({
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-xs text-muted-foreground">SST</span>
+              <span className="w-24 shrink-0 text-xs text-muted-foreground">{t.edit.sst}</span>
               {[0, 600, 800].map((bps) => (
                 <button
                   key={bps}
@@ -284,7 +286,7 @@ function EditBillSheetInner({
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-xs text-muted-foreground">Rounding</span>
+              <span className="w-24 shrink-0 text-xs text-muted-foreground">{t.edit.rounding}</span>
               <button
                 type="button"
                 aria-pressed={roundingMode === "none"}
@@ -309,14 +311,14 @@ function EditBillSheetInner({
                     : "border-border text-muted-foreground hover:bg-muted",
                 )}
               >
-                Auto 5-sen
+                {t.edit.auto5Sen}
               </button>
             </div>
             <div className="flex items-center gap-2 pl-0 sm:pl-[6.5rem]">
               <div className="inline-flex items-center rounded-lg border">
                 <button
                   type="button"
-                  aria-label="Kurangkan rounding 1 sen"
+                  aria-label={t.edit.decRoundingAria}
                   disabled={effectiveRoundingSen <= minRoundingSen}
                   onClick={() => {
                     setRoundingMode("manual");
@@ -333,7 +335,7 @@ function EditBillSheetInner({
                 </span>
                 <button
                   type="button"
-                  aria-label="Tambah rounding 1 sen"
+                  aria-label={t.edit.incRoundingAria}
                   onClick={() => {
                     setRoundingMode("manual");
                     setManualRoundingSen(Math.min(5, effectiveRoundingSen + 1));
@@ -344,14 +346,14 @@ function EditBillSheetInner({
                 </button>
               </div>
               <span className="text-xs text-muted-foreground">
-                {roundingMode === "auto" ? "Auto" : roundingMode === "manual" ? "Manual" : "Tiada"}
+                {roundingMode === "auto" ? t.edit.roundingAuto : roundingMode === "manual" ? t.edit.roundingManual : t.edit.roundingNone}
               </span>
             </div>
           </div>
 
           {/* DuitNow QR & Bank Host */}
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">DuitNow QR & Bank Host</span>
+            <span className="text-sm font-medium">{t.edit.qrBankLabel}</span>
             <input
               ref={qrFileRef}
               type="file"
@@ -366,10 +368,10 @@ function EditBillSheetInner({
             {qrDataUrl ? (
               <div className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- data URL, no optimizer needed */}
-                <img src={qrDataUrl} alt="DuitNow QR host" className="size-20 rounded-lg border object-cover" />
+                <img src={qrDataUrl} alt={t.edit.qrAlt} className="size-20 rounded-lg border object-cover" />
                 <div className="flex flex-col gap-1.5">
                   <Button type="button" variant="outline" className="h-11" onClick={() => qrFileRef.current?.click()}>
-                    <Upload /> Ganti QR
+                    <Upload /> {t.edit.replaceQr}
                   </Button>
                   <Button
                     type="button"
@@ -377,35 +379,35 @@ function EditBillSheetInner({
                     className="h-11"
                     onClick={() => setQrDataUrl("")}
                   >
-                    <X /> Buang QR
+                    <X /> {t.edit.removeQr}
                   </Button>
                 </div>
               </div>
             ) : (
               <Button type="button" variant="outline" className="h-11" onClick={() => qrFileRef.current?.click()}>
-                <Upload /> Upload QR DuitNow
+                <Upload /> {t.edit.uploadQr}
               </Button>
             )}
             <div className="flex flex-col gap-2.5">
               <BankSelect
-                label="Nama bank"
+                label={t.edit.bankLabel}
                 value={bankName}
                 onChange={setBankName}
                 className="w-full"
               />
               <Input
-                aria-label="No. akaun"
+                aria-label={t.edit.accountAria}
                 inputMode="numeric"
                 value={bankAccountNo}
                 onChange={(e) => setBankAccountNo(e.target.value)}
-                placeholder="No. Akaun"
+                placeholder={t.edit.accountPlaceholder}
                 className="h-11 w-full font-mono"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">Lauk & Air</span>
+            <span className="text-sm font-medium">{t.edit.itemsLabel}</span>
             {draftItems.map((it, idx) => {
               const invalid = rowIsInvalid(it);
               const priceCheck = validatePriceInput(it.rm);
@@ -419,14 +421,14 @@ function EditBillSheetInner({
               >
                 <div className="flex items-center gap-2">
                   <Input
-                    aria-label={`Nama item ${idx + 1}`}
+                    aria-label={t.edit.itemNameAria(idx + 1)}
                     value={it.name}
                     onChange={(e) => updateDraft(idx, { name: e.target.value })}
                     className={cn("h-11 flex-1", invalid && !it.name.trim() && "border-destructive")}
                   />
                   <button
                     type="button"
-                    aria-label={`Buang item ${idx + 1}`}
+                    aria-label={t.edit.removeItemAria(idx + 1)}
                     onClick={() => {
                       if (claimerNamesFor(it.id).length > 0) {
                         setConfirmDeleteIdx((prev) => (prev === idx ? null : idx));
@@ -443,7 +445,7 @@ function EditBillSheetInner({
                 {confirmDeleteIdx === idx && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alert/10 px-3 py-2 text-xs text-alert">
                     <span>
-                      Item ini sudah dituntut oleh {claimerNamesFor(it.id).join(", ")}. Pasti nak buang?
+                      {t.edit.claimedConfirm(claimerNamesFor(it.id).join(", "))}
                     </span>
                     <span className="flex gap-1.5">
                       <Button
@@ -456,7 +458,7 @@ function EditBillSheetInner({
                           setDraftItems((prev) => prev.filter((_, i) => i !== idx));
                         }}
                       >
-                        Ya, Buang
+                        {t.edit.confirmRemove}
                       </Button>
                       <Button
                         type="button"
@@ -465,7 +467,7 @@ function EditBillSheetInner({
                         className="h-9"
                         onClick={() => setConfirmDeleteIdx(null)}
                       >
-                        Batal
+                        {t.edit.cancel}
                       </Button>
                     </span>
                   </div>
@@ -474,7 +476,7 @@ function EditBillSheetInner({
                   <div className="flex items-center rounded-lg border">
                     <button
                       type="button"
-                      aria-label={`Kurangkan qty item ${idx + 1}`}
+                      aria-label={t.edit.decQtyAria(idx + 1)}
                       onClick={() => updateDraft(idx, { qty: Math.max(1, it.qty - 1) })}
                       className="h-11 w-11 hover:bg-muted"
                     >
@@ -483,7 +485,7 @@ function EditBillSheetInner({
                     <span className="w-6 text-center font-mono text-sm tabular-nums">{it.qty}</span>
                     <button
                       type="button"
-                      aria-label={`Tambah qty item ${idx + 1}`}
+                      aria-label={t.edit.incQtyAria(idx + 1)}
                       onClick={() => updateDraft(idx, { qty: Math.min(99, it.qty + 1) })}
                       className="h-11 w-11 hover:bg-muted"
                     >
@@ -496,7 +498,7 @@ function EditBillSheetInner({
                     </span>
                     <Input
                       inputMode="decimal"
-                      aria-label={`Harga jumlah item ${idx + 1}`}
+                      aria-label={t.edit.itemPriceAria(idx + 1)}
                       value={it.rm}
                       onChange={(e) => updateDraft(idx, { rm: e.target.value })}
                       className={cn(
@@ -516,12 +518,12 @@ function EditBillSheetInner({
                         : "border-border text-muted-foreground hover:bg-muted",
                     )}
                   >
-                    Kongsi
+                    {t.edit.shared}
                   </button>
                 </div>
                 {priceCheck.error !== null && (
                   <p role="alert" className="text-xs text-destructive">
-                    {priceErrorMessage(priceCheck.error)}
+                    {priceErrorMessage(priceCheck.error, lang)}
                   </p>
                 )}
               </div>
@@ -535,7 +537,7 @@ function EditBillSheetInner({
                 setDraftItems((prev) => [...prev, { name: "", qty: 1, rm: "", isShared: false }])
               }
             >
-              <Plus /> Tambah Lauk / Air
+              <Plus /> {t.edit.addItem}
             </Button>
           </div>
 
@@ -549,7 +551,7 @@ function EditBillSheetInner({
             disabled={saving}
             onClick={() => void save()}
           >
-            <Check /> {saving ? "Menyimpan…" : "Simpan Edit"}
+            <Check /> {saving ? t.edit.saving : t.edit.saveBtn}
           </Button>
         </div>
       </SheetContent>

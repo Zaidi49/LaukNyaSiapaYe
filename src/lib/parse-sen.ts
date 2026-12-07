@@ -21,12 +21,22 @@ export function validatePriceInput(rm: string): { sen: number; error: PriceError
   return { sen, error: null };
 }
 
-export function priceErrorMessage(error: PriceError): string | null {
+export function priceErrorMessage(error: PriceError, lang: "en" | "bm" = "en"): string | null {
   if (error === "invalid_format") {
-    return "Format harga tak sah — guna titik & maksimum 2 tempat perpuluhan (cth. 12.50).";
+    return lang === "bm"
+      ? "Format harga tak sah — guna titik & maksimum 2 tempat perpuluhan (cth. 12.50)."
+      : "Invalid price format — use a dot & max 2 decimal places (e.g. 12.50).";
   }
-  if (error === "not_positive") return "Harga mesti lebih daripada RM 0.00.";
-  if (error === "over_cap") return "Maksimum RM 9,999.99 sebaris — semak kalau tersalah taip.";
+  if (error === "not_positive") {
+    return lang === "bm"
+      ? "Harga mesti lebih daripada RM 0.00."
+      : "Price must be more than RM 0.00.";
+  }
+  if (error === "over_cap") {
+    return lang === "bm"
+      ? "Maksimum RM 9,999.99 sebaris — semak kalau tersalah taip."
+      : "Maximum RM 9,999.99 per line — check for typos.";
+  }
   return null;
 }
 

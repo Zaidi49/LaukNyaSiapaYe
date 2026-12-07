@@ -53,23 +53,44 @@ function sanitizeParsed(raw: unknown): ParsedReceipt {
 }
 
 export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as {
+    imageDataUrl?: unknown;
+    lang?: unknown;
+  } | null;
+  const lang = body?.lang === "bm" ? "bm" : "en";
+
   const apiKey = process.env.ILMU_API_KEY;
   if (!apiKey) {
     return Response.json(
-      { error: "ILMU_API_KEY belum diset dalam .env.local — sila isi manual dulu." },
+      {
+        error:
+          lang === "bm"
+            ? "ILMU_API_KEY belum diset dalam .env.local — sila isi manual dulu."
+            : "ILMU_API_KEY is not set in .env.local — please enter manually for now.",
+      },
       { status: 503 },
     );
   }
   const baseUrl = process.env.ILMU_API_BASE_URL || "https://api.ilmu.ai/v1";
   const model = process.env.ILMU_VISION_MODEL || "ilmu-vision-v1.3";
 
-  const body = (await request.json().catch(() => null)) as { imageDataUrl?: unknown } | null;
   const imageDataUrl = typeof body?.imageDataUrl === "string" ? body.imageDataUrl : "";
   if (!imageDataUrl.startsWith("data:image/")) {
-    return Response.json({ error: "Gambar resit tak sah" }, { status: 400 });
+    return Response.json(
+      { error: lang === "bm" ? "Gambar resit tak sah" : "Invalid receipt image" },
+      { status: 400 },
+    );
   }
   if (imageDataUrl.length > MAX_IMAGE_BYTES * 1.37) {
-    return Response.json({ error: "Gambar resit terlalu besar (> 3MB)" }, { status: 400 });
+    return Response.json(
+      {
+        error:
+          lang === "bm"
+            ? "Gambar resit terlalu besar (> 3MB)"
+            : "Receipt image is too large (> 3MB)",
+      },
+      { status: 400 },
+    );
   }
 
   const prompt = `You read Malaysian restaurant receipts. Reply with STRICT raw JSON only — no markdown fences, no explanation, no commentary. Schema:
@@ -109,7 +130,12 @@ Rules:
       const detail = await res.text().catch(() => "");
       console.error(`ILMU Vision API ${res.status}: ${detail.slice(0, 300)}`);
       return Response.json(
-        { error: "ILMU Vision tak boleh baca resit ni — isi manual dulu ya." },
+        {
+          error:
+            lang === "bm"
+              ? "ILMU Vision tak boleh baca resit ni — isi manual dulu ya."
+              : "ILMU Vision couldn't read this receipt — enter manually for now.",
+        },
         { status: 502 },
       );
     }
@@ -126,7 +152,12 @@ Rules:
           : "";
     if (!rawText) {
       return Response.json(
-        { error: "Resit tak dapat dibaca — isi manual dulu ya." },
+        {
+          error:
+            lang === "bm"
+              ? "Resit tak dapat dibaca — isi manual dulu ya."
+              : "Couldn't read receipt — enter manually for now.",
+        },
         { status: 502 },
       );
     }
@@ -140,7 +171,12 @@ Rules:
       const end = rawText.lastIndexOf("}");
       if (start === -1 || end <= start) {
         return Response.json(
-          { error: "Resit tak dapat dibaca — isi manual dulu ya." },
+          {
+            error:
+              lang === "bm"
+                ? "Resit tak dapat dibaca — isi manual dulu ya."
+                : "Couldn't read receipt — enter manually for now.",
+          },
           { status: 502 },
         );
       }
@@ -148,7 +184,12 @@ Rules:
         parsed = JSON.parse(rawText.slice(start, end + 1));
       } catch {
         return Response.json(
-          { error: "Resit tak dapat dibaca — isi manual dulu ya." },
+          {
+            error:
+              lang === "bm"
+                ? "Resit tak dapat dibaca — isi manual dulu ya."
+                : "Couldn't read receipt — enter manually for now.",
+          },
           { status: 502 },
         );
       }
@@ -160,7 +201,12 @@ Rules:
       // Model judged the image as not a receipt (selfie, food photo, etc.)
       // or produced no usable items — reject instead of returning garbage.
       return Response.json(
-        { error: "Gambar ni bukan resit yang boleh dibaca (cth. selfie/gambar lain). Snap gambar resit, atau isi manual." },
+        {
+          error:
+            lang === "bm"
+              ? "Gambar ni bukan resit yang boleh dibaca (cth. selfie/gambar lain). Snap gambar resit, atau isi manual."
+              : "This photo isn't a readable receipt (e.g. selfie or other image). Snap a receipt photo, or enter manually.",
+        },
         { status: 422 },
       );
     }
@@ -168,6 +214,14 @@ Rules:
     return Response.json(sanitized);
   } catch (e) {
     console.error(e);
-    return Response.json({ error: "Ada masalah server, cuba lagi" }, { status: 500 });
+    return Response.json(
+      {
+        error:
+          lang === "bm"
+            ? "Ada masalah server, cuba lagi"
+            : "Server error, please try again",
+      },
+      { status: 500 },
+    );
   }
 }

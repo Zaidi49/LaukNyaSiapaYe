@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "cn";
+import { useLang } from "@/lib/i18n";
 import { BANK_GROUP_ORDER, filterBanks, type MsiBank } from "@/lib/malaysian-banks";
 
 interface BankSelectProps {
@@ -22,9 +23,11 @@ export function BankSelect({
   value,
   onChange,
   label,
-  placeholder = "Pilih bank",
+  placeholder,
   className,
 }: BankSelectProps) {
+  const { t } = useLang();
+  const effectivePlaceholder = placeholder ?? t.bank.placeholder;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -127,7 +130,7 @@ export function BankSelect({
           !selected && "text-muted-foreground",
         )}
       >
-        <span className="min-w-0 truncate text-left">{selected ? value : placeholder}</span>
+        <span className="min-w-0 truncate text-left">{selected ? value : effectivePlaceholder}</span>
         <ChevronDown
           className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
         />
@@ -151,15 +154,15 @@ export function BankSelect({
                 setActiveIdx(0);
               }}
               onKeyDown={onSearchKey}
-              placeholder="Cari bank…"
-              aria-label="Cari bank"
+              placeholder={t.bank.searchPlaceholder}
+              aria-label={t.bank.searchAria}
               className="h-7 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
           </div>
           <div className="overflow-y-auto">
             {flat.length === 0 && (
               <p className="px-3 py-4 text-center text-sm text-muted-foreground">
-                Tiada bank jumpa
+                {t.bank.empty}
               </p>
             )}
             {BANK_GROUP_ORDER.map((group) => {
@@ -168,7 +171,7 @@ export function BankSelect({
               return (
                 <div key={group}>
                   <p className="sticky top-0 bg-muted/80 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase backdrop-blur">
-                    {group === "Local" ? "Bank Tempatan" : group === "International" ? "Bank Antarabangsa" : "Bank Digital"}
+                    {group === "Local" ? t.bank.local : group === "International" ? t.bank.international : t.bank.digital}
                   </p>
                   {items.map((bank) => {
                     const idx = flat.findIndex((f) => f.bank === bank);

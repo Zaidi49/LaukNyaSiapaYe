@@ -18,6 +18,7 @@ import {
   validatePriceInput,
 } from "@/lib/parse-sen";
 import { useLocalStorageJson, writeLocalStorage } from "@/lib/use-local-storage";
+import { useLang } from "@/lib/i18n";
 
 interface DraftItem {
   name: string;
@@ -44,6 +45,7 @@ interface ScannedReceipt {
 
 export function CreateBillForm() {
   const router = useRouter();
+  const { lang, t } = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
   const receiptRef = useRef<HTMLInputElement>(null);
 
@@ -96,7 +98,7 @@ export function CreateBillForm() {
       setQrOverride(dataUrl);
       savePayment({ duitnowQrDataUrl: dataUrl });
     } catch {
-      setError("Gambar QR tak boleh diproses, cuba gambar lain.");
+      setError(t.create.qrInvalid);
     }
   }
 
@@ -109,13 +111,13 @@ export function CreateBillForm() {
     let rejectedPhotos = 0;
     try {
       for (let i = 0; i < files.length; i++) {
-        setScanProgress(`Membaca gambar ${i + 1}/${files.length} dengan ILMU Vision…`);
+        setScanProgress(t.create.readingProgress(i + 1, files.length));
         // compressReceiptImage can itself throw (corrupt file, huge image).
         const imageDataUrl = await compressReceiptImage(files[i]);
         const res = await fetch("/api/parse-receipt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageDataUrl }),
+          body: JSON.stringify({ imageDataUrl, lang }),
         });
         const data = (await res.json().catch(() => null)) as
           | (ScannedReceipt & { error?: string })
@@ -123,7 +125,7 @@ export function CreateBillForm() {
         if (!res.ok || !data) {
           // 422 = gambar bukan resit (cth. selfie); lain = API/bacaan bermasalah.
           // Non-blocking: user falls straight into manual edit.
-          setScanError(data?.error ?? "Resit tak dapat dibaca — isi manual dulu ya.");
+          setScanError(data?.error ?? t.create.readFailedFallback);
           if (res.status === 422) rejectedPhotos++;
           continue;
         }
@@ -154,8 +156,8 @@ export function CreateBillForm() {
         if (error) setError("");
         setScanInfo(
           rejectedPhotos > 0
-            ? `Jumpa ${totalFound} item — ${rejectedPhotos} gambar bukan resit, diabaikan. Semak harga sebelum cipta bil.`
-            : `Jumpa ${totalFound} item — semak harga sebelum cipta bil.`,
+            ? t.create.foundItemsIgnored(totalFound, rejectedPhotos)
+            : t.create.foundItems(totalFound),
         );
         setFormOpen(true);
       } else if (rejectedPhotos > 0) {
@@ -163,14 +165,10 @@ export function CreateBillForm() {
         // already carries the server's explanation, keep it.
         setScanInfo("");
       } else {
-        setScanError(
-          "Tiada item dikenal pasti dalam gambar ni. Snap gambar resit dengan lebih jelas, atau isi manual dulu ya.",
-        );
+        setScanError(t.create.noItemsDetected);
       }
     } catch {
-      setScanError(
-        "Resit tak dapat dibaca — gambar mungkin rosak atau terlalu besar. Cuba lagi atau isi manual dulu ya.",
-      );
+      setScanError(t.create.corruptImageFallback);
     } finally {
       setScanProgress("");
       setScanning(false);
@@ -215,8 +213,12 @@ export function CreateBillForm() {
 
   async function submit() {
     setError("");
-    if (!restaurantName.trim() || !hostName.trim()) {
-      setError("Isi nama kedai dan nama kau dulu.");
+    if (!restaurantName.trim()) {
+      setError(t.create.errRestaurant);
+      return;
+    }
+    if (!hostName.trim()) {
+      setError(t.create.errHost);
       return;
     }
     const firstPriceError = items
@@ -232,11 +234,11 @@ export function CreateBillForm() {
       }))
       .filter((it) => it.name !== "" && it.totalPriceSen > 0);
     if (firstPriceError) {
-      setError(priceErrorMessage(firstPriceError) ?? "Harga tak sah.");
+      setError(priceErrorMessage(firstPriceError, lang) ?? t.create.errInvalidPrice);
       return;
     }
     if (payloadItems.length === 0 || items.some(rowIsInvalid)) {
-      setError("Harga setiap lauk/air mesti lebih daripada RM 0.00 (dan ada nama).");
+      setError(t.create.errItemMin);
       return;
     }
 
@@ -258,14 +260,14 @@ export function CreateBillForm() {
         }),
       });
       const data = (await res.json()) as { billId?: string; hostToken?: string; error?: string };
-      if (!res.ok || !data.billId) throw new Error(data.error ?? "Cipta bil gagal");
+      if (!res.ok || !data.billId) throw new Error(data.error ?? t.create.errCreateFail);
       writeLocalStorage(`lauksiapa_host_${data.billId}`, "1");
       if (data.hostToken) {
         writeLocalStorage(`lauksiapa_host_token_${data.billId}`, data.hostToken);
       }
       router.push(`/b/${data.billId}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Cipta bil gagal");
+      setError(e instanceof Error ? e.message : t.create.errCreateFail);
       setSubmitting(false);
     }
   }
@@ -290,9 +292,9 @@ export function CreateBillForm() {
           <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
             <Camera className="size-5" aria-hidden="true" />
           </div>
-          <p className="mt-2.5 text-sm font-bold">Snap / Upload Gambar Resit</p>
+          <p className="mt-2.5 text-sm font-bold">{t.create.heroTitle}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Sokong resit panjang (multi-gambar) · AI baca automatik
+            {t.create.heroSub}
           </p>
           <Button
             type="button"
@@ -302,11 +304,11 @@ export function CreateBillForm() {
           >
             {scanning ? (
               <>
-                <Loader2 className="animate-spin" /> {scanProgress || "Membaca resit…"}
+                <Loader2 className="animate-spin" /> {scanProgress || t.create.scanningBtn}
               </>
             ) : (
               <>
-                <Camera /> Mula Scan Resit
+                <Camera /> {t.create.scanBtn}
               </>
             )}
           </Button>
@@ -332,11 +334,11 @@ export function CreateBillForm() {
           >
             <span>
               {hasScannedOrItems
-                ? `Semak & Edit Bil (${items.filter((it) => it.name.trim() || it.rm.trim()).length} item)`
-                : "✍️ Atau taip item secara manual"}
+                ? t.create.reviewItems(items.filter((it) => it.name.trim() || it.rm.trim()).length)
+                : t.create.manualToggle}
             </span>
             <span className="flex shrink-0 items-center gap-1">
-              {formOpen ? "Tutup" : "Buka"}{" "}
+              {formOpen ? t.create.close : t.create.open}{" "}
               {formOpen ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
             </span>
           </button>
@@ -351,7 +353,7 @@ export function CreateBillForm() {
             className="h-11 rounded-xl"
             onClick={() => receiptRef.current?.click()}
           >
-            <Plus /> Tambah Gambar Resit
+            <Plus /> {t.create.addMoreReceipt}
           </Button>
         )}
         {scanInfo && (
@@ -361,7 +363,7 @@ export function CreateBillForm() {
         )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor="restaurant-name" className="text-sm font-medium">
-            Nama Kedai <span className="text-destructive" aria-hidden="true">*</span>
+            {t.create.restaurantLabel} <span className="text-destructive" aria-hidden="true">*</span>
           </label>
           <Input
             id="restaurant-name"
@@ -371,7 +373,7 @@ export function CreateBillForm() {
               if (error) setError("");
               setRestaurantName(e.target.value);
             }}
-            placeholder="cth. Restoran Pelita Nasi Kandar"
+            placeholder={t.create.restaurantPlaceholder}
             className={cn(
               "h-11",
               error && !restaurantName.trim() && "border-destructive",
@@ -381,7 +383,7 @@ export function CreateBillForm() {
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="host-name" className="text-sm font-medium">
-            Nama Kau (Host) <span className="text-destructive" aria-hidden="true">*</span>
+            {t.create.hostLabel} <span className="text-destructive" aria-hidden="true">*</span>
           </label>
           <Input
             id="host-name"
@@ -391,7 +393,7 @@ export function CreateBillForm() {
               if (error) setError("");
               setHostName(e.target.value);
             }}
-            placeholder="cth. Amin"
+            placeholder={t.create.hostPlaceholder}
             className={cn(
               "h-11",
               error && !hostName.trim() && "border-destructive",
@@ -400,7 +402,7 @@ export function CreateBillForm() {
         </div>
 
         <div className="flex flex-col gap-2.5">
-          <span className="text-sm font-medium">Lauk & Air</span>
+          <span className="text-sm font-medium">{t.create.itemsLabel}</span>
           {items.map((it, idx) => {
             const invalid = rowIsInvalid(it);
             const priceCheck = validatePriceInput(it.rm);
@@ -414,15 +416,15 @@ export function CreateBillForm() {
             >
               <div className="flex items-center gap-2">
                 <Input
-                  aria-label={`Nama item ${idx + 1}`}
+                  aria-label={t.create.itemNameAria(idx + 1)}
                   value={it.name}
                   onChange={(e) => updateItem(idx, { name: e.target.value })}
-                  placeholder="cth. Nasi Kandar Ayam"
+                  placeholder={t.create.itemNamePlaceholder}
                   className={cn("h-11 flex-1", invalid && !it.name.trim() && "border-destructive")}
                 />
                 <button
                   type="button"
-                  aria-label={`Buang item ${idx + 1}`}
+                  aria-label={t.create.removeItemAria(idx + 1)}
                   onClick={() => {
                     if (error) setError("");
                     setItems((prev) => prev.filter((_, i) => i !== idx));
@@ -437,7 +439,7 @@ export function CreateBillForm() {
                 <div className="flex items-center rounded-lg border">
                   <button
                     type="button"
-                    aria-label={`Kurangkan qty item ${idx + 1}`}
+                    aria-label={t.create.decQtyAria(idx + 1)}
                     onClick={() => updateItem(idx, { qty: Math.max(1, it.qty - 1) })}
                     className="flex size-11 items-center justify-center rounded-l-lg hover:bg-muted"
                   >
@@ -448,7 +450,7 @@ export function CreateBillForm() {
                   </span>
                   <button
                     type="button"
-                    aria-label={`Tambah qty item ${idx + 1}`}
+                    aria-label={t.create.incQtyAria(idx + 1)}
                     onClick={() => updateItem(idx, { qty: Math.min(99, it.qty + 1) })}
                     className="flex size-11 items-center justify-center rounded-r-lg hover:bg-muted"
                   >
@@ -461,7 +463,7 @@ export function CreateBillForm() {
                   </span>
                   <Input
                     inputMode="decimal"
-                    aria-label={`Harga jumlah item ${idx + 1}`}
+                    aria-label={t.create.itemPriceAria(idx + 1)}
                     value={it.rm}
                     onChange={(e) => updateItem(idx, { rm: e.target.value })}
                     placeholder="0.00"
@@ -482,12 +484,12 @@ export function CreateBillForm() {
                       : "border-border text-muted-foreground hover:bg-muted",
                   )}
                 >
-                  Kongsi
+                  {t.create.shared}
                 </button>
               </div>
               {priceCheck.error !== null && (
                 <p role="alert" className="text-xs text-destructive">
-                  {priceErrorMessage(priceCheck.error)}
+                  {priceErrorMessage(priceCheck.error, lang)}
                 </p>
               )}
             </div>
@@ -502,7 +504,7 @@ export function CreateBillForm() {
               setItems((prev) => [...prev, { name: "", qty: 1, rm: "", isShared: false }]);
             }}
           >
-            <Plus /> Tambah Lauk / Air
+            <Plus /> {t.create.addItem}
           </Button>
         </div>
 
@@ -515,7 +517,7 @@ export function CreateBillForm() {
             className="flex min-h-11 w-full items-center justify-between rounded-xl border bg-background/60 px-3 py-2 text-xs"
           >
             <span className="text-left">
-              <span className="font-semibold">Caj Kedai</span>
+              <span className="font-semibold">{t.create.chargesLabel}</span>
               <span className="text-muted-foreground">
                 {" "}
                 · {serviceChargeBps / 100}% SC · {sstBps / 100}% SST
@@ -523,14 +525,14 @@ export function CreateBillForm() {
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-              Ubah
+              {t.create.edit}
               {chargesOpen ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
             </span>
           </button>
           {chargesOpen && (
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center gap-2">
-                <span className="w-24 shrink-0 text-xs text-muted-foreground">Service Charge</span>
+                <span className="w-24 shrink-0 text-xs text-muted-foreground">{t.create.serviceCharge}</span>
                 {[0, 1000].map((bps) => (
                   <button
                     key={bps}
@@ -549,7 +551,7 @@ export function CreateBillForm() {
                 ))}
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-24 shrink-0 text-xs text-muted-foreground">SST</span>
+                <span className="w-24 shrink-0 text-xs text-muted-foreground">{t.create.sst}</span>
                 {[0, 600, 800].map((bps) => (
                   <button
                     key={bps}
@@ -568,7 +570,7 @@ export function CreateBillForm() {
                 ))}
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-24 shrink-0 text-xs text-muted-foreground">Rounding</span>
+                <span className="w-24 shrink-0 text-xs text-muted-foreground">{t.create.rounding}</span>
                 <button
                   type="button"
                   aria-pressed={roundingMode === "none"}
@@ -593,14 +595,14 @@ export function CreateBillForm() {
                       : "border-border text-muted-foreground hover:bg-muted",
                   )}
                 >
-                  Auto 5-sen
+                  {t.create.auto5Sen}
                 </button>
               </div>
               <div className="flex items-center gap-2 pl-0 sm:pl-[6.5rem]">
                 <div className="inline-flex items-center rounded-lg border">
                   <button
                     type="button"
-                    aria-label="Kurangkan rounding 1 sen"
+                    aria-label={t.create.decRoundingAria}
                     disabled={effectiveRoundingSen <= minRoundingSen}
                     onClick={() => {
                       setRoundingMode("manual");
@@ -617,7 +619,7 @@ export function CreateBillForm() {
                   </span>
                   <button
                     type="button"
-                    aria-label="Tambah rounding 1 sen"
+                    aria-label={t.create.incRoundingAria}
                     onClick={() => {
                       setRoundingMode("manual");
                       setManualRoundingSen(Math.min(5, effectiveRoundingSen + 1));
@@ -628,13 +630,13 @@ export function CreateBillForm() {
                   </button>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {roundingMode === "auto" ? "Auto" : roundingMode === "manual" ? "Manual" : "Tiada"}
+                  {roundingMode === "auto" ? t.create.roundingAuto : roundingMode === "manual" ? t.create.roundingManual : t.create.roundingNone}
                 </span>
               </div>
             </div>
           )}
           <div className="flex items-baseline justify-between pt-1 text-sm">
-            <span className="text-muted-foreground">Jumlah + caj</span>
+            <span className="text-muted-foreground">{t.create.totalWithCharges}</span>
             <span className="font-mono text-base font-semibold tabular-nums">
               {formatRM(grandSen)}
             </span>
@@ -642,13 +644,13 @@ export function CreateBillForm() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">DuitNow QR Host (pilihan)</span>
+          <span className="text-sm font-medium">{t.create.qrSectionLabel}</span>
           {qrDataUrl ? (
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element -- data URL snapshot, no optimizer needed */}
               <img
                 src={qrDataUrl}
-                alt="DuitNow QR host"
+                alt={t.create.qrAlt}
                 className="size-20 rounded-lg border object-cover"
               />
               <Button
@@ -660,7 +662,7 @@ export function CreateBillForm() {
                   savePayment({ duitnowQrDataUrl: "" });
                 }}
               >
-                <X /> Buang QR
+                <X /> {t.create.removeQr}
               </Button>
             </div>
           ) : (
@@ -678,12 +680,12 @@ export function CreateBillForm() {
           )}
           {!qrDataUrl && (
             <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => fileRef.current?.click()}>
-              <Upload /> Upload QR DuitNow
+              <Upload /> {t.create.uploadQr}
             </Button>
           )}
           <div className="flex flex-col gap-2.5">
             <BankSelect
-              label="Nama bank"
+              label={t.create.bankLabel}
               value={effectiveBankName}
               onChange={(bank) => {
                 setBankName(bank);
@@ -692,19 +694,19 @@ export function CreateBillForm() {
               className="w-full"
             />
             <Input
-              aria-label="No. akaun"
+              aria-label={t.create.accountAria}
               inputMode="numeric"
               value={effectiveBankAccountNo}
               onChange={(e) => {
                 setBankAccountNo(e.target.value);
                 savePayment({ bankAccountNo: e.target.value });
               }}
-              placeholder="No. Akaun"
+              placeholder={t.create.accountPlaceholder}
               className="h-11 w-full font-mono"
             />
           </div>
           <Badge variant="secondary" className="w-fit">
-            QR & bank auto-remember untuk bil seterusnya
+            {t.create.autoRememberBadge}
           </Badge>
         </div>
 
@@ -720,7 +722,7 @@ export function CreateBillForm() {
           disabled={submitting}
           onClick={() => void submit()}
         >
-          {submitting ? "Mencipta…" : "Cipta Bil & Kongsi Link"}
+          {submitting ? t.create.creatingBtn : t.create.createBtn}
         </Button>
         </div>
         )}
