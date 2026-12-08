@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LaukSiapa
 
-## Getting Started
+**Split any Malaysian restaurant or mamak receipt by what you actually ate — zero login, exact 10% service charge, 6% SST, and 5-sen Bank Negara rounding, settled via DuitNow QR or bank transfer in under 60 seconds.**
 
-First, run the development server:
+- **Live App (Zero Login):** https://lauk-nya-siapa-ye.vercel.app
+- **Event:** ILMUcode: Jom Bina (December 2026)
+
+---
+
+## Try It in 30 Seconds (Judge Guide)
+
+1. Open **https://lauk-nya-siapa-ye.vercel.app** on mobile or desktop (no sign-up required).
+2. Tap **"Cuba Bil Demo"** (or upload/snap any receipt photo to auto-extract items, prices, 10% Service Charge, and 6% SST).
+3. In the split room, pick or add your name in the avatar strip and **tap any dish card** you ate (or tap **Kongsi** on shared dishes like *Teh Tarik* or *Ayam Goreng*).
+4. Switch to **Status Bayar** or tap **Bayar Sekarang** to view your exact share (down to Bank Negara 5-sen rounding), scan the host's **DuitNow QR** / copy bank details, and mark **Saya Dah Bayar**.
+
+---
+
+## Key Features
+
+- **Scan-First Receipt Parsing:** Upload or snap a Malaysian receipt to automatically extract line items, quantities, prices, Service Charge (10%), and SST (6%) — or type/edit manually.
+- **Tap-the-Dish Claiming & Kongsi Splitting:** Guests tap dishes to claim them with zero friction, adjust multi-qty steppers, or split shared dishes (*kongsi*) proportionally.
+- **Exact Malaysian Tax & 5-Sen Rounding Math:** Proportional tax allocation and Bank Negara Malaysia 5-sen rounding with zero-drift reconciliation so individual shares always sum to the exact receipt total.
+- **Live Sync & Host-Protected Controls:** Real-time room updates, signed host-token protection (`403` guard on destructive actions), and duplicate-name safeguards.
+- **One-Tap Settlement:** Built-in Malaysian bank selector, DuitNow QR display, WhatsApp share link, and live `Status Bayar` ledger.
+
+---
+
+## Tech Stack
+
+- **Framework:** Next.js (App Router), React, TypeScript, Tailwind CSS
+- **Database & Realtime:** Supabase (PostgreSQL + Realtime)
+- **Receipt OCR / AI Extraction:** Gemini API
+- **Testing & QA:** Vitest (`npm test`), TypeScript (`tsc --noEmit`), ESLint (`npm run lint`)
+
+---
+
+## Local Development
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Run checks:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm test
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## Real-User Proof
 
-To learn more about Next.js, take a look at the following resources:
+Tested live at a Malaysian dinner on **8 December 2026** using the production deployment (**https://lauk-nya-siapa-ye.vercel.app**):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+![Friends using LaukSiapa live at dinner](docs/real-user-proof.jpg)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Multiple friends opened the shared room link directly in their mobile browsers with **zero sign-up or app install**, tapped their own dishes, and settled exact shares via **DuitNow QR** on the spot.
